@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>武汉近代历史建筑游览地图</title>
+    <meta
+      name="description"
+      content="汉口沿江历史街区的示意模型。点击江汉关、汇丰银行、巴公房子、八七会议会址等近代建筑，阅读已核对的简注。"
+    />
+    <link rel="icon" href="/wuhan-vista/favicon.svg" type="image/svg+xml" />
+    <script type="module" crossorigin src="/wuhan-vista/assets/index-_nTxAwEh.js"></script>
+    <link rel="stylesheet" crossorigin href="/wuhan-vista/assets/index-Dt3apvAM.css">
+  </head>
+  <body data-mode="model">
+    <div id="intro">
+      <video id="intro-video" autoplay muted playsinline preload="auto"></video>
+    </div>
+    <script>
+      (function () {
+        var root = document.getElementById("intro");
+        var video = document.getElementById("intro-video");
+        if (!root || !video) return;
+        var gone = false;
+        function finish() {
+          if (gone) return;
+          gone = true;
+          root.remove();
+        }
+        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+          finish();
+          return;
+        }
+        var portrait = window.matchMedia("(orientation: portrait)").matches;
+        video.poster = portrait ? "/wuhan-vista/intro/portrait.jpg" : "/wuhan-vista/intro/landscape.jpg";
+        video.src = portrait ? "/wuhan-vista/intro/portrait.mp4" : "/wuhan-vista/intro/landscape.mp4";
+        video.addEventListener("ended", finish);
+        video.addEventListener("error", finish);
+        var playing = video.play();
+        if (playing && playing.catch) playing.catch(finish);
+        window.setTimeout(function () {
+          if (video.paused && video.currentTime < 0.05) finish();
+        }, 2500);
+      })();
+    </script>
+    <div id="app">
+      <header id="top">
+        <div class="brand">
+          <p class="eyebrow">汉口沿江 · 示意模型</p>
+          <h1>武汉近代历史建筑游览地图</h1>
+        </div>
+        <div class="top-actions">
+          <a id="block-link" href="?block=bagong">巴公街区</a>
+          <button id="index-toggle" type="button" aria-expanded="false" aria-controls="index">名录</button>
+          <button id="overview" type="button">总览</button>
+        </div>
+      </header>
+      <nav id="index" aria-label="建筑名录">
+        <p class="index-lead">编号 01–80，汉口水塔为插篇，放在 19 与 20 之间。点在模型上的可以走近；其余在侧栏阅读。武昌武汉大学不放入汉口沿江模型。</p>
+        <div id="index-list"></div>
+      </nav>
+      <div id="stage"><p id="boot" class="boot">沿江模型生成中</p></div>
+      <div id="plan" hidden></div>
+      <div id="modes" role="tablist" aria-label="这一区域的总览">
+        <button type="button" role="tab" data-mode="now" aria-pressed="false">现代</button>
+        <button type="button" role="tab" data-mode="then" aria-pressed="false">近代</button>
+        <button type="button" role="tab" data-mode="model" aria-pressed="true">三维</button>
+      </div>
+      <article id="panel" hidden></article>
+      <footer id="hud">
+        <p class="hint">拖动环视，滚轮远近。点击建筑，或用方向键切换，Esc 收回。</p>
+        <p class="legal">街巷、江面与一般房屋为示意，不是测绘成果。地标按公开地图轮廓落位。© OpenStreetMap contributors</p>
+      </footer>
+    </div>
+  </body>
+</html>
