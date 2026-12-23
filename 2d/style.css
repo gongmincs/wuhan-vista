@@ -62,7 +62,7 @@ button { font: inherit; color: inherit; }
 /* ---------- map viewport ---------- */
 #viewport { position: relative; flex: 1; overflow: hidden; touch-action: none; cursor: grab; background: var(--ground); }
 #viewport.dragging { cursor: grabbing; }
-#world { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+#world { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; transform: translateZ(0); }
 #world svg { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
 #markers { position: absolute; left: 0; top: 0; }
 
@@ -76,7 +76,6 @@ button { font: inherit; color: inherit; }
 .marker .art { position: relative; display: block; }
 .marker img {
   display: block; width: 100%; height: auto; pointer-events: none; user-select: none; -webkit-user-drag: none;
-  filter: drop-shadow(0 3px 2px rgba(50, 70, 60, 0.10));
   transition: transform .3s ease;
 }
 .marker .badge {
@@ -369,7 +368,6 @@ body.route-focus .marker.as-art .art { width: 62px; }
   .route-caption { font-size: 12px; padding: 5px 10px; }
 }
 
-.marker.moved .art img { filter: drop-shadow(0 2px 2px rgba(50,70,60,0.14)); }
 
 .marker .pin { min-width: 20px; height: 20px; font-size: 10.5px; }
 

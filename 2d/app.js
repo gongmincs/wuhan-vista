@@ -177,7 +177,7 @@
   }
   let resolveTimer = null;
   function scheduleResolve() {
-    if (resolveTimer) return;
+    if (resolveTimer || motionActive) return;
     resolveTimer = setTimeout(() => { resolveTimer = null; resolveLabels(); }, 60);
   }
   function refreshLOD() {
@@ -201,40 +201,139 @@
     const lg = document.getElementById('overview-legend');
     lg.hidden = !(activeRoute === 'all' && !detail);
   }
+  // Full apply: transform + level-of-detail + collision/label layout (expensive; only when the view settles)
   function apply() {
-    world.style.transform = 'translate(' + view.x + 'px,' + view.y + 'px) scale(' + view.s + ')';
-    world.style.setProperty('--inv', (1 / view.s).toFixed(5));
+    cancelMotionFrame();
+    applyTransform();
     refreshLOD();
     resolveLabels();
+    motionScale = view.s;
+  }
+
+  // ---- motion path: while the user pans / pinches (or a fly-to animation runs) only move the
+  // composited #world layer. Collision avoidance, label placement and LOD changes wait until the gesture ends.
+  let motionRaf = 0, motionActive = false, motionScale = null, settleTimer = null;
+  const innerEls = {};
+  function applyTransform() {
+    world.style.transform = 'translate3d(' + view.x + 'px,' + view.y + 'px,0) scale(' + view.s + ')';
+    if (motionScale === view.s) return;
+    world.style.setProperty('--inv', (1 / view.s).toFixed(5));
+    if (motionScale) {
+      // screen-space displacements (off) stay constant while zooming; only their world-unit CSS offsets change
+      for (const b of B) {
+        const o = off[b.id];
+        if (!o || (!o[0] && !o[1])) continue;
+        const inner = innerEls[b.id] || (innerEls[b.id] = markerEls[b.id].querySelector('.inner'));
+        inner.style.setProperty('--ox', (o[0] / view.s).toFixed(2) + 'px');
+        inner.style.setProperty('--oy', (o[1] / view.s).toFixed(2) + 'px');
+      }
+    }
+    motionScale = view.s;
+  }
+  function cancelMotionFrame() {
+    if (motionRaf) { cancelAnimationFrame(motionRaf); motionRaf = 0; }
+  }
+  function beginMotion() {
+    if (motionActive) return;
+    motionActive = true;
+    document.body.classList.add('moving');
+  }
+  function requestMotion() {
+    beginMotion();
+    if (motionRaf) return;
+    motionRaf = requestAnimationFrame(() => { motionRaf = 0; applyTransform(); });
+  }
+  function endMotion() {
+    if (!motionActive && !motionRaf) return;
+    clearTimeout(settleTimer); settleTimer = null;
+    motionActive = false;
+    apply();
+    document.body.classList.remove('moving');
+  }
+  function endMotionSoon(ms) {
+    clearTimeout(settleTimer);
+    settleTimer = setTimeout(endMotion, ms || 140);
   }
 
   // ---------- riverbank boundary clamping (map units) ----------
+  // nearestOn is pure for a given (point, line); the layout passes ask the same questions many times,
+  // so memoise per polyline (small FIFO) -> identical results, far fewer scans.
+  const nearestMemo = new Map();
+  function memoFor(line) { let m = nearestMemo.get(line); if (!m) { m = { map: new Map(), keys: [] }; nearestMemo.set(line, m); } return m; }
   function nearestOn(p, line) {
-    let best = null;
-    for (let i = 0; i < line.length - 1; i++) {
-      const a = line[i], b = line[i + 1];
-      const dx = b[0] - a[0], dz = b[1] - a[1];
-      const L = dx * dx + dz * dz;
-      let t = L ? ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / L : 0;
-      t = Math.max(0, Math.min(1, t));
-      const q = [a[0] + t * dx, a[1] + t * dz];
-      const d = Math.hypot(p[0] - q[0], p[1] - q[1]);
-      if (!best || d < best.d) {
-        // side from a longer chord around the nearest spot, so tiny zigzag segments of the bank polygon don't flip it
-        let ia = i, ib = i + 1, acc = 0;
-        while (ia > 0 && acc < 220) { acc += Math.hypot(line[ia][0] - line[ia - 1][0], line[ia][1] - line[ia - 1][1]); ia--; }
-        acc = 0;
-        while (ib < line.length - 1 && acc < 220) { acc += Math.hypot(line[ib + 1][0] - line[ib][0], line[ib + 1][1] - line[ib][1]); ib++; }
-        const cdx = line[ib][0] - line[ia][0], cdz = line[ib][1] - line[ia][1];
-        const cr = cdx * (p[1] - q[1]) - cdz * (p[0] - q[0]);
-        best = { d, q, dx, dz, side: Math.sign(cr), end: (i === 0 && t === 0) || (i === line.length - 2 && t === 1) };
-      }
-    }
-    return best;
+    const memo = memoFor(line);
+    const key = p[0] + ',' + p[1];
+    const hit = memo.map.get(key);
+    if (hit) return hit;
+    const res = nearestOnRaw(p, line);
+    memo.map.set(key, res); memo.keys.push(key);
+    if (memo.keys.length > 6000) memo.map.delete(memo.keys.shift());
+    return res;
   }
+  // flat typed-array copies of each bank polyline + precomputed "long chord" neighbours (same maths as before)
+  const lineData = new Map();
+  function dataFor(line) {
+    let d = lineData.get(line);
+    if (d) return d;
+    const n = line.length;
+    const xs = new Float64Array(n), zs = new Float64Array(n);
+    for (let i = 0; i < n; i++) { xs[i] = line[i][0]; zs[i] = line[i][1]; }
+    const ia = new Int32Array(n), ib = new Int32Array(n);
+    for (let i = 0; i < n - 1; i++) {
+      let a = i, acc = 0;
+      while (a > 0 && acc < 220) { acc += Math.hypot(line[a][0] - line[a - 1][0], line[a][1] - line[a - 1][1]); a--; }
+      let b = i + 1; acc = 0;
+      while (b < n - 1 && acc < 220) { acc += Math.hypot(line[b + 1][0] - line[b][0], line[b + 1][1] - line[b][1]); b++; }
+      ia[i] = a; ib[i] = b;
+    }
+    d = { xs, zs, ia, ib, n };
+    lineData.set(line, d);
+    return d;
+  }
+  const NO_HIT = { d: 0, q: [0, 0], dx: 0, dz: 0, side: 0, end: false };
+  function nearestOnRaw(p, line) {
+    const D = dataFor(line);
+    const xs = D.xs, zs = D.zs, n = D.n;
+    const px = p[0], pz = p[1];
+    let bd = Infinity, bi = -1, bt = 0, qx = 0, qz = 0, bdx = 0, bdz = 0;
+    for (let i = 0; i < n - 1; i++) {
+      const ax = xs[i], az = zs[i];
+      const dx = xs[i + 1] - ax, dz = zs[i + 1] - az;
+      const L = dx * dx + dz * dz;
+      let t = L ? ((px - ax) * dx + (pz - az) * dz) / L : 0;
+      t = t < 0 ? 0 : t > 1 ? 1 : t;
+      const cx = ax + t * dx, cz = az + t * dz;
+      const ex = px - cx, ez = pz - cz;
+      const d2 = ex * ex + ez * ez;
+      if (d2 < bd) { bd = d2; bi = i; bt = t; qx = cx; qz = cz; bdx = dx; bdz = dz; }
+    }
+    if (bi < 0) return null;
+    const ia = D.ia[bi], ib = D.ib[bi];
+    const cdx = xs[ib] - xs[ia], cdz = zs[ib] - zs[ia];
+    const cr = cdx * (pz - qz) - cdz * (px - qx);
+    return { d: Math.sqrt(bd), q: [qx, qz], dx: bdx, dz: bdz, side: Math.sign(cr), end: (bi === 0 && bt === 0) || (bi === n - 2 && bt === 1) };
+  }
+  // bounding boxes let most polygons be rejected before the point-in-polygon scan (same result)
+  const waterBoxes = GEO.water.map(w => {
+    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+    for (const q of w.pts) { if (q[0] < x0) x0 = q[0]; if (q[0] > x1) x1 = q[0]; if (q[1] < z0) z0 = q[1]; if (q[1] > z1) z1 = q[1]; }
+    return [x0, z0, x1, z1];
+  });
+  const waterMemo = { map: new Map(), keys: [] };
   function inAnyWater(p) {
-    for (const w of GEO.water) {
-      const poly = w.pts; let c = false;
+    const key = p[0] + ',' + p[1];
+    const hit = waterMemo.map.get(key);
+    if (hit !== undefined) return hit;
+    const res = inAnyWaterRaw(p);
+    waterMemo.map.set(key, res); waterMemo.keys.push(key);
+    if (waterMemo.keys.length > 20000) waterMemo.map.delete(waterMemo.keys.shift());
+    return res;
+  }
+  function inAnyWaterRaw(p) {
+    for (let wi = 0; wi < GEO.water.length; wi++) {
+      const bb = waterBoxes[wi];
+      if (p[0] < bb[0] || p[0] > bb[2] || p[1] < bb[1] || p[1] > bb[3]) continue;
+      const poly = GEO.water[wi].pts; let c = false;
       for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
         const a = poly[i], b = poly[j];
         if (((a[1] > p[1]) !== (b[1] > p[1])) && (p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0])) c = !c;
@@ -498,7 +597,7 @@
       el.classList.toggle('moved', Math.hypot(it.ox, it.oy) > 7);
     }
     // overview: separate landmark drawings (incl. badges + labels) in screen space, keep inside edges and on land
-    if (activeRoute === 'all' && !detailMode()) { console.log("SEP", activeRoute, detailMode(), items.filter(i=>i.kind==="art").length);
+    if (activeRoute === 'all' && !detailMode()) {
       const arts2 = items.filter(it => it.kind === 'art');
       const boxOf = it => {
         const el = markerEls[it.id];
@@ -544,12 +643,10 @@
           if (dx || dy) { shift(it, dx, dy); moved = true; }
           const ox0 = it.ox, oy0 = it.oy; const pre = boxOf(it);
           applyBankClamp(it);
-          if (it.id === '80' && pass < 3) console.log('80 pass', pass, 'pre', pre.l.toFixed(1), 'ox', ox0.toFixed(1), '->', it.ox.toFixed(1), it.oy.toFixed(1));
           if (it.ox !== ox0 || it.oy !== oy0) { shift(it, 0, 0); moved = true; }
         }
-        if (!moved) { console.log('SEP done pass', pass); break; }
+        if (!moved) break;
       }
-      for (const it of arts2) { const bb = boxOf(it); console.log('SEP end', it.id, bb.l.toFixed(1), it.ox.toFixed(1), vr2.left); }
       for (const it of arts2) {
         off[it.id] = [it.ox, it.oy];
         markerEls[it.id].classList.toggle('moved', Math.hypot(it.ox, it.oy) > 7);
@@ -766,8 +863,8 @@
       view.s = from.s + (target.s - from.s) * k;
       view.x = from.x + (target.x - from.x) * k;
       view.y = from.y + (target.y - from.y) * k;
-      apply();
-      if (t < 1) anim = requestAnimationFrame(step); else { anim = null; resolveLabels(); }
+      requestMotion();
+      if (t < 1) anim = requestAnimationFrame(step); else { anim = null; endMotion(); }
     };
     anim = requestAnimationFrame(step);
   }
@@ -807,7 +904,7 @@
     if (pointers.size === 1) {
       const dx = cur.x - prev.x, dy = cur.y - prev.y;
       if (Math.abs(dx) + Math.abs(dy) > 2) moved = true;
-      view.x += dx; view.y += dy; apply();
+      view.x += dx; view.y += dy; requestMotion();
     } else if (pointers.size === 2 && lastPinch) {
       moved = true;
       const [a, b] = [...pointers.values()];
@@ -819,13 +916,13 @@
       view.x = px - (px - view.x) * k; view.y = py - (py - view.y) * k; view.s = ns;
       view.x += mx - lastPinch.mx; view.y += my - lastPinch.my;
       lastPinch = { d, mx, my };
-      apply();
+      requestMotion();
     }
   });
   function endPointer(e) {
     pointers.delete(e.pointerId);
     if (pointers.size < 2) lastPinch = null;
-    if (pointers.size === 0) viewport.classList.remove('dragging');
+    if (pointers.size === 0) { viewport.classList.remove('dragging'); endMotion(); }
   }
   viewport.addEventListener('pointerup', endPointer);
   viewport.addEventListener('pointercancel', endPointer);
@@ -833,6 +930,7 @@
     e.preventDefault();
     const rect = viewport.getBoundingClientRect();
     zoomAt(Math.exp(-e.deltaY * 0.0016), e.clientX - rect.left, e.clientY - rect.top, false);
+    requestMotion(); endMotionSoon(140);
     hideHint();
   }, { passive: false });
   viewport.addEventListener('click', e => {
@@ -1104,13 +1202,17 @@
     }
     if (!count) html = '<p class="dir-empty">没有找到“' + esc(query) + '”，试试编号（如 29）、建筑名（如 巴公）或街道（如 洞庭街）。</p>';
     dirScroll.innerHTML = html;
-    dirScroll.querySelectorAll('img[data-src]').forEach(im => { im.src = im.dataset.src; });
+    if (!dir.hidden) loadDirImages();
+  }
+  function loadDirImages() {
+    dirScroll.querySelectorAll('img[data-src]').forEach(im => { if (!im.getAttribute('src')) im.src = im.dataset.src; });
   }
   dirQ.addEventListener('input', () => buildDir(dirQ.value));
   document.getElementById('btn-dir').addEventListener('click', () => {
     if (!card.hidden) hideSheet(card);
     buildDir(dirQ.value);
     showSheet(dir);
+    loadDirImages();
   });
   dirScroll.addEventListener('click', e => {
     const it = e.target.closest('.dir-item'); if (!it) return;
