@@ -296,3 +296,121 @@ button { font: inherit; color: inherit; }
   -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent 100%);
   mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent 100%);
 }
+
+/* ================= 80-building three-towns map ================= */
+/* marker anchor is the building position; contents are counter-scaled so they stay a constant screen size */
+.marker { width: 0; height: 0; display: block; }
+.marker .inner {
+  position: absolute; left: 0; bottom: 0;
+  display: flex; flex-direction: column; align-items: center;
+  transform: translate(calc(-50% + var(--ox, 0px)), var(--oy, 0px)) scale(var(--inv, 1));
+  transform-origin: 50% 100%;
+}
+.marker .art { width: var(--aw, 70px); }
+.marker.landmark .art { width: calc(var(--aw, 70px) * 1.12); }
+.marker .pin {
+  position: absolute; left: 50%; top: 0; transform: translate(-50%, -50%);
+  min-width: 23px; height: 23px; padding: 0 3px; border-radius: 999px;
+  display: grid; place-items: center;
+  font-family: var(--serif); font-weight: 700; font-size: 11.5px; color: #fff;
+  background: var(--c); border: 2px solid #fff;
+  box-shadow: 0 1px 4px rgba(30,34,38,0.25);
+}
+.marker.as-art .pin { display: none; }
+.marker.as-pin .art, .marker.as-pin .label { display: none; }
+.marker.as-art .label { font-size: 11.5px; padding: 1px 7px; margin-top: 2px; }
+.marker .label { white-space: nowrap; }
+.marker.lbl-hide .label { visibility: hidden; }
+.marker.lbl-above .label { position: absolute; left: 50%; bottom: calc(100% + 16px); transform: translateX(-50%); margin: 0; }
+.marker.pin-hide .pin { opacity: 0; pointer-events: none; }
+.marker.dim { opacity: 0.55; filter: grayscale(0.35); }
+.marker.dim .pin { min-width: 9px; width: 9px; height: 9px; padding: 0; font-size: 0; color: transparent; border-width: 1.5px; }
+.marker.selected { z-index: 6; }
+.marker.selected .pin { box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 32%, transparent), 0 1px 4px rgba(30,34,38,0.25); transform: translate(-50%, -50%) scale(1.15); }
+.marker .badge { min-width: 22px; height: 22px; font-size: 11.5px; }
+
+body.detail .marker.as-art .art { width: 64px; }
+.marker { --aw: 58px; }
+body.route-focus .marker.as-art .art { width: 62px; }
+@media (min-width: 900px) {
+  .marker { --aw: 76px; }
+  body.detail .marker.as-art .art { width: 84px; }
+  body.route-focus .marker.as-art .art { width: 84px; }
+}
+
+.pill .dot-all { background: conic-gradient(#3E82A8 0 14%, #C2823A 0 28%, #C46545 0 43%, #7B6699 0 57%, #3F8E85 0 71%, #549468 0 86%, #9E6E47 0 100%); }
+.route-caption b { font-weight: 700; margin-right: 8px; color: var(--c); }
+.route-caption span { color: #4B5550; font-family: var(--sans); letter-spacing: 0; }
+.overview-legend {
+  position: absolute; left: 50%; top: 10px; transform: translateX(-50%);
+  z-index: 10; pointer-events: none; white-space: nowrap;
+  background: rgba(255,255,255,0.9); border: 1px solid rgba(30,34,38,0.08);
+  padding: 5px 12px; border-radius: 999px; font-size: 11px; color: #5B6460;
+  box-shadow: 0 4px 14px rgba(40,60,50,0.08);
+  display: flex; gap: 8px; align-items: baseline;
+}
+.overview-legend[hidden] { display: none; }
+.overview-legend b { font-family: var(--serif); color: #2B3330; font-size: 12.5px; letter-spacing: 0.06em; }
+.fab-pill em { font-style: normal; color: #8A948D; font-weight: 500; font-size: 12px; }
+
+.tags { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.level-tag { font-size: 11.5px; padding: 2px 8px; border-radius: 999px; background: #fff; border: 1px solid rgba(120,100,70,0.2); color: #6B6254; }
+.card h2 .no { font-family: var(--serif); color: var(--c); margin-right: 8px; font-size: 22px; }
+
+.dir-search { display: flex; align-items: center; gap: 8px; margin-top: 10px; padding: 8px 12px; border-radius: 12px; background: #fff; border: 1px solid rgba(120,100,70,0.2); color: #8A8478; }
+.dir-search input { flex: 1; border: 0; outline: 0; background: transparent; font: inherit; font-size: 14px; color: #2B3330; min-width: 0; }
+.dir-group h3 { color: #3A4440; flex-wrap: wrap; }
+.dir-group h3 .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.dir-group h3 small { font-family: var(--sans); font-weight: 400; font-size: 11px; color: #8A8478; letter-spacing: 0; }
+.dir-item img { flex: none; width: 64px; height: 44px; object-fit: contain; }
+.dir-empty { padding: 24px 8px; color: #8A8478; font-size: 14px; line-height: 1.7; }
+@media (max-width: 430px) {
+  .overview-legend span { display: none; }
+  .route-caption { font-size: 12px; padding: 5px 10px; }
+}
+
+.marker.moved .art img { filter: drop-shadow(0 2px 2px rgba(50,70,60,0.14)); }
+
+.marker .pin { min-width: 20px; height: 20px; font-size: 10.5px; }
+
+/* ===== v2: serene overview — small route dots, 12 landmark drawings ===== */
+body.overview .marker.as-pin .pin {
+  min-width: 10px; width: 10px; height: 10px; padding: 0;
+  font-size: 0; color: transparent;
+  border: 1.5px solid #fff;
+  box-shadow: 0 0 0 0.5px rgba(30,34,38,0.10), 0 1px 2px rgba(30,34,38,0.18);
+}
+body.overview .marker.as-pin::after {
+  content: ''; position: absolute; left: 50%; top: 0; width: 26px; height: 26px;
+  transform: translate(-50%, -50%) scale(var(--inv, 1));
+}
+body.overview .marker.landmark .art { width: 62px; }
+body.overview .marker.as-art .label { font-size: 11.5px; }
+@media (min-width: 900px) {
+  body.overview .marker.landmark .art { width: 84px; }
+  body.overview .marker.as-pin .pin { min-width: 11px; width: 11px; height: 11px; }
+}
+
+/* ===== v2: compact drawings on phones so dense routes stay near their true spots ===== */
+@media (max-width: 899px) {
+  body.route-focus .marker.as-art .art { width: 52px; }
+  body.route-focus[data-route="r3"] .marker.as-art .art,
+  body.route-focus[data-route="r4"] .marker.as-art .art { width: 44px; }
+  body.route-focus .marker.as-art .label { font-size: 10.5px; padding: 0 5px; }
+  body.route-focus .marker .badge { min-width: 19px; height: 19px; font-size: 10.5px; border-width: 1.5px; }
+}
+
+/* v2: illustrations always above route dots */
+.marker.as-pin { z-index: 1; }
+.marker.as-art { z-index: 2; }
+
+/* v3: smaller overview landmarks on narrow phones so they separate cleanly */
+@media (max-width: 480px) {
+  body.overview .marker.landmark .art { width: 54px; }
+  body.overview .marker.as-art .label { font-size: 10.5px; padding: 1px 6px; }
+  body.overview .marker .badge { min-width: 20px; height: 20px; font-size: 11px; }
+}
+
+@media (min-width: 900px) {
+  body.overview .marker.landmark .art { width: 76px; }
+}

@@ -1,21 +1,20 @@
-/* 武汉近代历史建筑 · 手绘漫游 — interactive pictorial map */
+/* 武汉近代历史建筑 · 80处全城手绘漫游地图 */
 (function () {
   'use strict';
-  const GEO = window.GEO, ROUTES = window.ROUTES, B = window.BUILDINGS;
+  const GEO = window.GEO80, ROUTES = window.ROUTES, ROUTE_ORDER = window.ROUTE_ORDER, B = window.BUILDINGS;
+  const LANDMARKS = new Set(window.OVERVIEW_LANDMARKS || ['01', '04', '12', '19', '29', '33', '41', '56', '70', '72', '78', '80']);
   const byId = Object.fromEntries(B.map(b => [b.id, b]));
-  const ALL_ORDER = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10'];
+  const ALL_ORDER = B.map(b => b.id);
 
-  // ---------- world bounds (local metres; x east, z south) ----------
-  const WX0 = -2150, WZ0 = -1700, WW = 3950, WH = 4250;
-  const BASE_W = 1000;                 // world element base size in CSS px at scale 1
-  const U = BASE_W / WW;               // CSS px per metre at scale 1
+  const [WX0, WZ0, WW, WH] = GEO.bounds;
+  const BASE_W = 1000;
+  const U = BASE_W / WW;
 
   const viewport = document.getElementById('viewport');
   const world = document.getElementById('world');
   const baseSvg = document.getElementById('base');
   const pathSvg = document.getElementById('paths');
   const markersEl = document.getElementById('markers');
-
   world.style.width = BASE_W + 'px';
   world.style.height = (WH * U) + 'px';
   for (const s of [baseSvg, pathSvg]) {
@@ -23,130 +22,78 @@
     s.setAttribute('width', BASE_W); s.setAttribute('height', WH * U);
   }
 
-  // ---------- helpers ----------
   const pts = arr => arr.map(p => p[0] + ',' + p[1]).join(' ');
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  function centroid(p) { let x = 0, z = 0; p.forEach(q => { x += q[0]; z += q[1]; }); return [x / p.length, z / p.length]; }
-  function inBox(p, pad) { return p[0] > WX0 - pad && p[0] < WX0 + WW + pad && p[1] > WZ0 - pad && p[1] < WZ0 + WH + pad; }
+  const isDesktop = () => window.innerWidth >= 900;
+
+  // ================= river geometry =================
+  const YANGTZE = GEO.water[0].pts;
+  const Y_WEST = YANGTZE.slice(0, 31);   // Hankou / Hanyang bank, south -> north
+  const Y_EAST = YANGTZE.slice(31, 68);  // Wuchang bank, north -> south
+  const HAN1 = GEO.water[1].pts;
+  const HAN_SOUTH = HAN1.slice(0, 15);   // Hanyang bank of the Han River
+  const HAN_NORTH = HAN1.slice(15, 30);  // Hankou bank of the Han River
+  function extendFrom(a, b, len) {
+    const dx = b[0] - a[0], dz = b[1] - a[1], n = Math.hypot(dx, dz) || 1;
+    return [b[0] + dx / n * len, b[1] + dz / n * len];
+  }
+  function yangtzeNorthExtension() {
+    const wEnd = Y_WEST[Y_WEST.length - 1], wPrev = Y_WEST[Y_WEST.length - 3];
+    const eStart = Y_EAST[0], eNext = Y_EAST[2];
+    return [wEnd, extendFrom(wPrev, wEnd, 120000), extendFrom(eNext, eStart, 120000), eStart];
+  }
 
   // ================= base map =================
   function drawBase() {
     const S = [];
     S.push('<defs>');
-    S.push('<pattern id="blocks" width="150" height="150" patternUnits="userSpaceOnUse" patternTransform="rotate(-8)">' +
-      '<rect x="14" y="14" width="104" height="82" rx="10" fill="#E8EFE6"/>' +
-      '<rect x="14" y="108" width="58" height="30" rx="8" fill="#EAF1E8"/>' +
-      '<rect x="84" y="108" width="52" height="30" rx="8" fill="#E6EEE4"/>' +
-      '<rect x="128" y="14" width="16" height="82" rx="6" fill="#EDF3EB"/></pattern>');
-    S.push('<pattern id="blocks2" width="230" height="190" patternUnits="userSpaceOnUse" patternTransform="rotate(24)">' +
-      '<rect x="20" y="18" width="150" height="120" rx="14" fill="#E9F0E7"/>' +
-      '<rect x="20" y="150" width="190" height="26" rx="8" fill="#EBF2E9"/></pattern>');
-    S.push('<filter id="roadShadow" x="-5%" y="-5%" width="110%" height="110%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#7E9484" flood-opacity="0.18"/></filter>');
+    S.push('<pattern id="blocks" width="190" height="190" patternUnits="userSpaceOnUse" patternTransform="rotate(-14)">' +
+      '<rect x="16" y="16" width="130" height="104" rx="12" fill="#E8EFE6"/>' +
+      '<rect x="16" y="134" width="72" height="38" rx="9" fill="#EAF1E8"/>' +
+      '<rect x="102" y="134" width="66" height="38" rx="9" fill="#E6EEE4"/>' +
+      '<rect x="160" y="16" width="18" height="104" rx="7" fill="#EDF3EB"/></pattern>');
+    S.push('<pattern id="blocks2" width="300" height="240" patternUnits="userSpaceOnUse" patternTransform="rotate(22)">' +
+      '<rect x="24" y="22" width="190" height="150" rx="16" fill="#E9F0E7"/>' +
+      '<rect x="24" y="186" width="240" height="32" rx="10" fill="#EBF2E9"/></pattern>');
     S.push('</defs>');
+    // full-bleed ground: extend far beyond the data bounds so panning/zooming never reveals a clipped edge
+    const EXT = 200000;
+    const FX = WX0 - EXT, FZ = WZ0 - EXT, FW = WW + 2 * EXT, FH = WH + 2 * EXT;
+    S.push('<rect x="' + FX + '" y="' + FZ + '" width="' + FW + '" height="' + FH + '" fill="#F3F7F2"/>');
+    S.push('<rect x="' + FX + '" y="' + FZ + '" width="' + FW + '" height="' + FH + '" fill="url(#blocks)" opacity="0.85"/>');
+    S.push('<rect x="' + (FX + 50) + '" y="' + (FZ + 70) + '" width="' + FW + '" height="' + FH + '" fill="url(#blocks2)" opacity="0.5"/>');
 
-    // ground
-    S.push('<rect x="' + WX0 + '" y="' + WZ0 + '" width="' + WW + '" height="' + WH + '" fill="#F3F7F2"/>');
+    // parks
+    for (const p of GEO.parks) {
+      if (p.pts.length > 2) S.push('<polygon points="' + pts(p.pts) + '" fill="#D9EDD7" opacity="0.9"/>');
+    }
+    // roads: soft edge + white core
+    const roads = GEO.roads.filter(r => r.pts.length > 1);
+    const wOf = r => r.cls === 'motorway' ? 70 : r.cls === 'trunk' ? 62 : 52;
+    S.push('<g>' + roads.map(r => '<polyline points="' + pts(r.pts) + '" fill="none" stroke="#E1E9DD" stroke-width="' + (wOf(r) + 14) + '" stroke-linecap="round" stroke-linejoin="round"/>').join('') + '</g>');
+    S.push('<g>' + roads.map(r => '<polyline points="' + pts(r.pts) + '" fill="none" stroke="#FFFFFF" stroke-width="' + wOf(r) + '" stroke-linecap="round" stroke-linejoin="round"/>').join('') + '</g>');
 
-    // water polygons (relations) + lakes
+    // water
     const waterFill = '#A3CDEB';
     for (const w of GEO.water) {
-      if (w.rel) {
-        for (const r of w.rings) if (r.length > 2) S.push('<polygon points="' + pts(r) + '" fill="' + waterFill + '"/>');
-      } else if (w.kind === 'water' && w.pts.length > 2 && w.name !== '汉口江滩水上乐园') {
-        S.push('<polygon points="' + pts(w.pts) + '" fill="' + waterFill + '"/>');
-      }
+      if (w.pts.length < 3) continue;
+      if (w.closed) S.push('<polygon points="' + pts(w.pts) + '" fill="' + waterFill + '"/>');
     }
-
-    // south bank land (Wuchang / Hanyang) suggested beyond rivers: subtle lighter band is not needed.
-
-    // decorative city blocks on land
-    S.push('<rect x="' + WX0 + '" y="' + WZ0 + '" width="' + WW + '" height="' + WH + '" fill="url(#blocks)" opacity="0.9"/>');
-    S.push('<rect x="' + (WX0 + 40) + '" y="' + (WZ0 + 60) + '" width="' + WW + '" height="' + WH + '" fill="url(#blocks2)" opacity="0.55"/>');
-    // re-paint water on top of the block texture
-    for (const w of GEO.water) {
-      if (w.rel) {
-        for (const r of w.rings) if (r.length > 2) S.push('<polygon points="' + pts(r) + '" fill="' + waterFill + '"/>');
-      } else if (w.kind === 'water' && w.pts.length > 2 && w.name !== '汉口江滩水上乐园') {
-        S.push('<polygon points="' + pts(w.pts) + '" fill="' + waterFill + '"/>');
-      }
-    }
-
-    // riverside parks (江滩) — sage green strip between 沿江大道 and the river
-    for (const p of GEO.parks) {
-      if (!p.name) continue;
-      if (/江滩|龙王庙|中山公园|小南湖/.test(p.name) && p.pts.length > 2) {
-        S.push('<polygon points="' + pts(p.pts) + '" fill="#D7ECD9"/>');
-      }
-    }
-    // small garden greens
-    for (const p of GEO.parks) {
-      if (p.name && /珞园|领事馆旧址/.test(p.name)) S.push('<polygon points="' + pts(p.pts) + '" fill="#D7ECD9"/>');
-    }
-
-    // roads
-    const roads = GEO.streets.filter(s => s.pts.length > 1);
-    const widthOf = n => (/沿江大道|中山大道|江汉路/.test(n) ? 46 : /黎黄陂路|南京路/.test(n) ? 36 : 32);
-    const roadPass = (stroke, extra) => roads.map(s =>
-      '<polyline points="' + pts(s.pts) + '" fill="none" stroke="' + stroke + '" stroke-width="' + (widthOf(s.name) + extra) + '" stroke-linecap="round" stroke-linejoin="round"/>').join('');
-    S.push('<g filter="url(#roadShadow)">' + roadPass('#E3EADF', 8) + '</g>');
-    S.push('<g>' + roadPass('#FFFFFF', 0) + '</g>');
-
-    // street name labels
-    const labelDefs = [
-      ['沿江大道', 250, -560, 0], ['沿江大道', -300, 1130, 0],
-      ['洞庭街', 300, -780, 0], ['鄱阳街', -250, 330, 0], ['鄱阳街', 60, -330, 0],
-      ['胜利街', -120, -480, 0], ['中山大道', -760, 330, 0], ['中山大道', 60, -1060, 0],
-      ['黎黄陂路', 190, -570, 0], ['南京路', -700, -130, 0], ['江汉路', -420, 380, 0],
-      ['兰陵路', -80, -540, 0], ['青岛路', -60, 60, 0], ['天津路', -100, -240, 0],
-    ];
-    // compute angles from real street geometry
-    function streetAngle(name, near) {
-      let best = null, bd = 1e9;
-      for (const s of GEO.streets) {
-        if (s.name !== name) continue;
-        for (let i = 0; i < s.pts.length - 1; i++) {
-          const a = s.pts[i], b = s.pts[i + 1];
-          const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
-          const d = Math.hypot(mx - near[0], mz - near[1]);
-          if (d < bd) { bd = d; best = [a, b]; }
-        }
-      }
-      if (!best) return 0;
-      let ang = Math.atan2(best[1][1] - best[0][1], best[1][0] - best[0][0]) * 180 / Math.PI;
-      if (ang > 90) ang -= 180; if (ang < -90) ang += 180;
-      return ang;
-    }
-    // manual placements chosen so labels don't collide with buildings
-    const labels = [
-      { n: '沿江大道', x: 395, z: -560 },
-      { n: '沿江大道', x: -420, z: 1300 },
-      { n: '洞庭街', x: 330, z: -640 },
-      { n: '鄱阳街', x: -640, z: 520 },
-      { n: '胜利街', x: -330, z: -700 },
-      { n: '中山大道', x: -800, z: 200 },
-      { n: '中山大道', x: 120, z: -1110 },
-      { n: '黎黄陂路', x: -190, z: -790 },
-      { n: '南京路', x: -760, z: -150 },
-      { n: '江汉路', x: -470, z: 470 },
-      { n: '兰陵路', x: -150, z: -600 },
-      { n: '天津路', x: 120, z: -90 },
-    ];
-    for (const L of labels) {
-      const a = streetAngle(L.n, [L.x, L.z]);
-      S.push('<text x="' + L.x + '" y="' + L.z + '" transform="rotate(' + a.toFixed(1) + ' ' + L.x + ' ' + L.z + ')" text-anchor="middle" dominant-baseline="middle" font-size="25" letter-spacing="6" fill="#8D9A92" font-family="Noto Sans CJK SC, PingFang SC, sans-serif" style="paint-order:stroke" stroke="#FFFFFF" stroke-width="7" stroke-linejoin="round">' + L.n + '</text>');
-    }
+    // continue the Yangtze downstream (north) past the data extent
+    S.push('<polygon points="' + pts(yangtzeNorthExtension()) + '" fill="' + waterFill + '"/>');
 
     // watermarks
     const wm = (x, z, en, zh, size, fill, rot) =>
       '<g transform="translate(' + x + ' ' + z + ') rotate(' + (rot || 0) + ')" text-anchor="middle" fill="' + fill + '" font-family="Noto Serif CJK SC, Songti SC, serif">' +
-      (en ? '<text y="0" font-size="' + size * 0.62 + '" letter-spacing="' + size * 0.16 + '" font-weight="700">' + en + '</text>' : '') +
+      (en ? '<text y="0" font-size="' + size * 0.6 + '" letter-spacing="' + size * 0.16 + '" font-weight="700">' + en + '</text>' : '') +
       '<text y="' + (en ? size * 1.05 : 0) + '" font-size="' + size + '" letter-spacing="' + size * 0.22 + '" font-weight="700">' + zh + '</text></g>';
-    S.push(wm(-1180, -560, 'HANKOU', '汉口', 140, 'rgba(150,176,190,0.30)', 0));
-    S.push(wm(-1750, 1500, '', '汉江', 110, 'rgba(255,255,255,0.62)', -6));
-    S.push(wm(640, 60, 'THE YANGTZE RIVER', '长  江', 96, 'rgba(255,255,255,0.70)', 66));
-    S.push(wm(700, 1850, 'WUCHANG', '武昌', 120, 'rgba(150,176,170,0.34)', 0));
-    S.push(wm(-1250, 2150, 'HANYANG', '汉阳', 120, 'rgba(170,160,140,0.34)', 0));
-    S.push('<text x="' + (-560) + '" y="' + 1300 + '" text-anchor="middle" font-size="34" letter-spacing="8" fill="#7E9A78" font-family="Noto Serif CJK SC, serif">汉口江滩</text>');
+    S.push(wm(-3600, -5600, 'HANKOU', '汉 口', 1350, 'rgba(110,145,168,0.45)', 0));
+    S.push(wm(7200, 7600, 'WUCHANG', '武 昌', 1300, 'rgba(100,145,125,0.48)', 0));
+    S.push(wm(-5600, 9000, 'HANYANG', '汉 阳', 1200, 'rgba(150,132,104,0.50)', 0));
+    S.push(wm(4900, 900, 'THE YANGTZE RIVER', '长　江', 380, 'rgba(255,255,255,0.78)', 64));
+    S.push(wm(-3600, 4550, 'HAN RIVER', '汉 江', 300, 'rgba(255,255,255,0.78)', 4));
+    S.push(wm(6500, 3900, 'SHA LAKE', '沙 湖', 260, 'rgba(255,255,255,0.80)', 0));
+    S.push(wm(10400, 2600, 'EAST LAKE', '东 湖', 340, 'rgba(255,255,255,0.80)', 0));
 
     // sailboats
     const boat = (x, z, s) => '<g transform="translate(' + x + ' ' + z + ') scale(' + s + ')" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" opacity="0.95">' +
@@ -154,27 +101,30 @@
       '<path d="M0 -30 L0 6"/>' +
       '<path d="M-2 -28 L-18 4 L-2 4 Z" fill="#FFFFFF" fill-opacity="0.85"/>' +
       '<path d="M2 -24 L16 4 L2 4 Z" fill="#FFFFFF" fill-opacity="0.7"/></g>';
-    S.push(boat(620, -300, 1.5));
-    S.push(boat(900, 300, 1.2));
-    S.push(boat(420, 900, 1.35));
-    S.push(boat(-300, 1700, 1.4));
-    S.push(boat(-1500, 1800, 1.2));
-    S.push(boat(1050, 1300, 1.1));
+    S.push(boat(3300, -2600, 7));
+    S.push(boat(5600, 1500, 6));
+    S.push(boat(2300, 4400, 6.5));
+    S.push(boat(10100, 900, 6));
+    S.push(boat(9300, 4200, 5));
+    S.push(boat(-2600, 4300, 5));
 
     // compass rose
-    const cx = -1800, cz = -520;
+    const cx = -6100, cz = -9000;
     S.push('<g transform="translate(' + cx + ' ' + cz + ')" opacity="0.85">' +
-      '<circle r="78" fill="#FBF7EE" stroke="#C9BFA8" stroke-width="2"/>' +
-      '<circle r="64" fill="none" stroke="#DCD3BF" stroke-width="1.5" stroke-dasharray="3 5"/>' +
-      '<path d="M0 -70 L12 0 L0 70 L-12 0 Z" fill="#E9E1CF" stroke="#8C8270" stroke-width="1.5"/>' +
-      '<path d="M-70 0 L0 -12 L70 0 L0 12 Z" fill="#E9E1CF" stroke="#8C8270" stroke-width="1.5"/>' +
-      '<path d="M0 -70 L12 0 L0 0 Z" fill="#C96D4B" stroke="#8C5A45" stroke-width="1"/>' +
-      '<path d="M0 -70 L-12 0 L0 0 Z" fill="#E4A88F" stroke="#8C5A45" stroke-width="1"/>' +
-      '<text y="-88" text-anchor="middle" font-size="30" font-weight="700" fill="#6B6254" font-family="Noto Serif CJK SC, serif">N</text>' +
+      '<circle r="420" fill="#FBF7EE" stroke="#C9BFA8" stroke-width="10"/>' +
+      '<circle r="345" fill="none" stroke="#DCD3BF" stroke-width="7" stroke-dasharray="16 26"/>' +
+      '<path d="M0 -380 L64 0 L0 380 L-64 0 Z" fill="#E9E1CF" stroke="#8C8270" stroke-width="8"/>' +
+      '<path d="M-380 0 L0 -64 L380 0 L0 64 Z" fill="#E9E1CF" stroke="#8C8270" stroke-width="8"/>' +
+      '<path d="M0 -380 L64 0 L0 0 Z" fill="#C96D4B" stroke="#8C5A45" stroke-width="5"/>' +
+      '<path d="M0 -380 L-64 0 L0 0 Z" fill="#E4A88F" stroke="#8C5A45" stroke-width="5"/>' +
+      '<text y="-470" text-anchor="middle" font-size="170" font-weight="700" fill="#6B6254" font-family="Noto Serif CJK SC, serif">N</text>' +
       '</g>');
-
     baseSvg.innerHTML = S.join('');
   }
+
+  // ---------- layout positions: true position unless a view spreads buildings apart ----------
+  const layoutPos = {};
+  function LP(b) { return layoutPos[b.id] || b.pos; }
 
   // ================= markers =================
   const markerEls = {};
@@ -182,53 +132,626 @@
     for (const b of B) {
       const r = ROUTES[b.route];
       const el = document.createElement('button');
-      el.className = 'marker' + (b.badge ? ' badge-' + b.badge : '');
+      el.className = 'marker' + (LANDMARKS.has(b.id) ? ' landmark' : '');
       el.dataset.id = b.id;
-      el.style.left = ((b.pos[0] - WX0) * U) + 'px';
-      el.style.top = ((b.pos[1] - WZ0) * U) + 'px';
+      el.style.left = ((LP(b)[0] - WX0) * U) + 'px';
+      el.style.top = ((LP(b)[1] - WZ0) * U) + 'px';
       el.style.setProperty('--c', r.color);
-      el.style.width = (b.w * U) + 'px';
       el.setAttribute('aria-label', b.id + ' ' + b.name);
-      el.innerHTML = '<span class="art"><img src="' + b.img + '" alt="' + esc(b.name) + ' 钢笔画" draggable="false"><span class="badge">' + b.id + '</span></span>' +
-        '<span class="label">' + esc(b.short) + '</span>';
+      el.innerHTML = '<span class="inner">' +
+        '<span class="art"><img data-src="' + b.img + '" alt="" draggable="false" decoding="async"><span class="badge">' + b.id + '</span></span>' +
+        '<span class="label">' + esc(b.short) + '</span>' +
+        '<span class="pin">' + b.id + '</span>' +
+        '</span>';
       el.addEventListener('click', ev => { ev.stopPropagation(); openCard(b.id); });
+      const imgEl = el.querySelector('img');
+      imgEl.addEventListener('load', scheduleResolve);
+      // some browsers drop the first decode when the marker is re-laid-out during startup; retry once or twice
+      const retryImg = () => {
+        const n = +(imgEl.dataset.retry || 0);
+        if (n >= 3 || !imgEl.getAttribute('src')) return;
+        imgEl.dataset.retry = String(n + 1);
+        const src = imgEl.dataset.src;
+        setTimeout(() => { imgEl.removeAttribute('src'); imgEl.setAttribute('src', src + (src.includes('?') ? '&' : '?') + 'r=' + (n + 1)); }, 80 * (n + 1));
+      };
+      imgEl.addEventListener('error', retryImg);
+      imgEl.addEventListener('load', () => { if (!imgEl.naturalWidth) retryImg(); });
       markersEl.appendChild(el);
       markerEls[b.id] = el;
     }
   }
-
-  // anchor point for route path: near top of illustration (just below badge)
-  function anchor(b) {
-    const el = markerEls[b.id];
-    const img = el.querySelector('img');
-    const h = img.naturalHeight && img.naturalWidth ? b.w * img.naturalHeight / img.naturalWidth : b.w * 0.7;
-    return [b.pos[0], b.pos[1] - h * 0.55];
+  function ensureImg(id) {
+    const img = markerEls[id].querySelector('img');
+    if (!img.getAttribute('src')) img.setAttribute('src', img.dataset.src);
   }
 
-  // ================= view transform =================
+  // ================= view =================
   const view = { s: 0.3, x: 0, y: 0 };
   let homeView = null;
+  let activeRoute = 'all';
+  const forced = new Set(); // buildings expanded because user picked them from directory
+  function vpSize() { return { w: viewport.clientWidth, h: viewport.clientHeight }; }
+  function detailMode() {
+    if (activeRoute !== 'all') return true;
+    return homeView && view.s >= homeView.s * 2.3;
+  }
+  let resolveTimer = null;
+  function scheduleResolve() {
+    if (resolveTimer) return;
+    resolveTimer = setTimeout(() => { resolveTimer = null; resolveLabels(); }, 60);
+  }
+  function refreshLOD() {
+    const detail = detailMode();
+    document.body.classList.toggle('detail', detail);
+    document.body.classList.toggle('route-focus', activeRoute !== 'all');
+    document.body.dataset.route = activeRoute;
+    document.body.classList.toggle('overview', activeRoute === 'all' && !detail);
+    for (const b of B) {
+      const el = markerEls[b.id];
+      let show;
+      if (activeRoute !== 'all') show = b.route === activeRoute;
+      else if (detail) show = true;
+      else show = LANDMARKS.has(b.id);
+      if (forced.has(b.id)) show = true;
+      el.classList.toggle('as-art', show);
+      el.classList.toggle('as-pin', !show);
+      el.classList.toggle('dim', activeRoute !== 'all' && b.route !== activeRoute && !forced.has(b.id));
+      if (show) ensureImg(b.id);
+    }
+    const lg = document.getElementById('overview-legend');
+    lg.hidden = !(activeRoute === 'all' && !detail);
+  }
   function apply() {
     world.style.transform = 'translate(' + view.x + 'px,' + view.y + 'px) scale(' + view.s + ')';
+    world.style.setProperty('--inv', (1 / view.s).toFixed(5));
+    refreshLOD();
+    resolveLabels();
   }
-  function vpSize() { return { w: viewport.clientWidth, h: viewport.clientHeight }; }
 
-  // bounding box (in metres) of all building markers including labels & badges
-  function markerBox(ids) {
+  // ---------- riverbank boundary clamping (map units) ----------
+  function nearestOn(p, line) {
+    let best = null;
+    for (let i = 0; i < line.length - 1; i++) {
+      const a = line[i], b = line[i + 1];
+      const dx = b[0] - a[0], dz = b[1] - a[1];
+      const L = dx * dx + dz * dz;
+      let t = L ? ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / L : 0;
+      t = Math.max(0, Math.min(1, t));
+      const q = [a[0] + t * dx, a[1] + t * dz];
+      const d = Math.hypot(p[0] - q[0], p[1] - q[1]);
+      if (!best || d < best.d) {
+        // side from a longer chord around the nearest spot, so tiny zigzag segments of the bank polygon don't flip it
+        let ia = i, ib = i + 1, acc = 0;
+        while (ia > 0 && acc < 220) { acc += Math.hypot(line[ia][0] - line[ia - 1][0], line[ia][1] - line[ia - 1][1]); ia--; }
+        acc = 0;
+        while (ib < line.length - 1 && acc < 220) { acc += Math.hypot(line[ib + 1][0] - line[ib][0], line[ib + 1][1] - line[ib][1]); ib++; }
+        const cdx = line[ib][0] - line[ia][0], cdz = line[ib][1] - line[ia][1];
+        const cr = cdx * (p[1] - q[1]) - cdz * (p[0] - q[0]);
+        best = { d, q, dx, dz, side: Math.sign(cr), end: (i === 0 && t === 0) || (i === line.length - 2 && t === 1) };
+      }
+    }
+    return best;
+  }
+  function inAnyWater(p) {
+    for (const w of GEO.water) {
+      const poly = w.pts; let c = false;
+      for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        const a = poly[i], b = poly[j];
+        if (((a[1] > p[1]) !== (b[1] > p[1])) && (p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0])) c = !c;
+      }
+      if (c) return true;
+    }
+    return false;
+  }
+  // constraints: [polyline, allowed side, inland margin in map units]
+  function bankConstraints(id) {
+    const n = +id;
+    if (n <= 71) return [[Y_WEST, -1, id === '15' ? 40 : 110], [HAN_NORTH, -1, 110]];
+    if (n <= 78) return [[Y_EAST, -1, 110]];
+    return [[HAN_SOUTH, -1, 80], [Y_WEST, -1, 30]];
+  }
+  // returns corrected point if p violates id's land region, else null
+  function clampToLand(id, p, pxToMap) {
+    let out = null;
+    const cur = () => out || p;
+    for (const [line, side, margin] of bankConstraints(id)) {
+      const c = cur();
+      const nb = nearestOn(c, line);
+      const wrongSide = nb.side !== 0 && nb.side !== side;
+      // beyond the polyline ends, only treat as violation when actually in water / across
+      const trueD = nearestOn(byId[id].pos, line).d;
+      const m = Math.min(margin, trueD);
+      if (wrongSide || nb.d < m - 1) {
+        const len = Math.hypot(nb.dx, nb.dz) || 1;
+        let nx = -nb.dz / len, nz = nb.dx / len;
+        const tcr = nb.dx * nz - nb.dz * nx;
+        if (Math.sign(tcr) !== side) { nx = -nx; nz = -nz; }
+        out = [nb.q[0] + nx * margin, nb.q[1] + nz * margin];
+      }
+    }
+    const c = cur();
+    if (inAnyWater(c)) {
+      // generic fallback: pull back toward the true (land) position until on land
+      const t = byId[id].pos;
+      for (let k = 1; k <= 20; k++) {
+        const q = [c[0] + (t[0] - c[0]) * k / 20, c[1] + (t[1] - c[1]) * k / 20];
+        if (!inAnyWater(q)) { out = q; break; }
+      }
+    }
+    void pxToMap;
+    return out;
+  }
+
+  // ---------- screen-space placement: spread illustrations/pins apart, keep anchors ----------
+  const off = {}; // id -> [ox, oy] screen px, oy positive = downward
+  function anchorScreen(b) {
+    const vr = viewport.getBoundingClientRect();
+    return [vr.left + (LP(b)[0] - WX0) * U * view.s + view.x, vr.top + (LP(b)[1] - WZ0) * U * view.s + view.y];
+  }
+  function artSize(b) {
+    const img = markerEls[b.id].querySelector('img');
+    const r = img.getBoundingClientRect();
+    const w = r.width || 60;
+    const h = r.height || 40;
+    return { w, h };
+  }
+  function vpBox() { const vr = viewport.getBoundingClientRect(); return { l: vr.left + 2, t: vr.top + 2, r: vr.right - 2, b: vr.bottom - 2 }; }
+
+  function applyBankClamp(it) {
+    if (it.fixed) return;
+    const k = view.s * U; // screen px per map unit
+    const b = byId[it.id];
+    const samples = it.kind === 'pin'
+      ? [[0, 0]]
+      : [[0, 0], [it.l * 0.8, 0], [it.r * 0.8, 0], [it.l * 0.8, it.t * 0.85], [it.r * 0.8, it.t * 0.85], [0, it.t * 0.85], [0, it.btm * 0.6]];
+    for (let pass = 0; pass < 5; pass++) {
+      let worst = null;
+      for (const [sx, sy] of samples) {
+        const mp = [LP(b)[0] + (it.ox + sx) / k, LP(b)[1] + (it.oy + sy) / k];
+        const fx = clampToLand(it.id, mp);
+        if (!fx) continue;
+        const dx = (fx[0] - mp[0]) * k, dy = (fx[1] - mp[1]) * k;
+        const d = Math.hypot(dx, dy);
+        if (!worst || d > worst.d) worst = { dx, dy, d };
+      }
+      if (!worst) break;
+      it.ox += worst.dx; it.oy += worst.dy;
+    }
+  }
+
+  function resolveLabels() {
+    for (const b of B) {
+      const el = markerEls[b.id];
+      el.classList.remove('lbl-hide', 'lbl-above', 'pin-hide', 'moved');
+      el.querySelector('.inner').style.setProperty('--ox', '0px');
+      el.querySelector('.inner').style.setProperty('--oy', '0px');
+    }
+    const arts = B.filter(b => markerEls[b.id].classList.contains('as-art'));
+    const pins = B.filter(b => markerEls[b.id].classList.contains('as-pin') && !markerEls[b.id].classList.contains('dim'));
+    const vp = vpBox();
+    const items = [];
+    for (const b of arts) {
+      const [ax, ay] = anchorScreen(b);
+      const { w, h } = artSize(b);
+      // box includes badge overhang left/top and label below
+      items.push({ id: b.id, kind: 'art', ax, ay, ox: 0, oy: 0,
+        l: -w / 2 - 12, r: w / 2 + 2, t: -h - 12, btm: 20, w: w + 14, h: h + 32 });
+    }
+    const overview = activeRoute === 'all' && !detailMode();
+    const pinR = overview ? 7 : 12;
+    for (const b of pins) {
+      const [ax, ay] = anchorScreen(b);
+      items.push({ id: b.id, kind: 'pin', ax, ay, ox: 0, oy: 0, l: -pinR, r: pinR, t: -pinR, btm: pinR, w: 2 * pinR, h: 2 * pinR, fixed: overview });
+    }
+    const rect = it => ({ l: it.ax + it.ox + it.l, r: it.ax + it.ox + it.r, t: it.ay + it.oy + it.t, b: it.ay + it.oy + it.btm });
+    const overlap = (a, b, pad) => {
+      const ox = Math.min(a.r, b.r) - Math.max(a.l, b.l) + pad;
+      const oy = Math.min(a.b, b.b) - Math.max(a.t, b.t) + pad;
+      return ox > 0 && oy > 0 ? { ox, oy } : null;
+    };
+    // iterative separation
+    for (let iter = 0; iter < 220; iter++) {
+      let movedAny = false;
+      for (let i = 0; i < items.length; i++) {
+        for (let j = i + 1; j < items.length; j++) {
+          const A = items[i], C = items[j];
+          const o = overlap(rect(A), rect(C), 3);
+          if (!o) continue;
+          movedAny = true;
+          const acx = A.ax + A.ox + (A.l + A.r) / 2, acy = A.ay + A.oy + (A.t + A.btm) / 2;
+          const ccx = C.ax + C.ox + (C.l + C.r) / 2, ccy = C.ay + C.oy + (C.t + C.btm) / 2;
+          let dx = ccx - acx, dy = ccy - acy;
+          if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) { dx = ((i * 7 + j) % 2 ? 1 : -1); dy = -0.6; }
+          // push along the axis of smaller penetration
+          let px = 0, py = 0;
+          if (o.ox < o.oy) px = (dx >= 0 ? 1 : -1) * (o.ox / 2 + 0.4);
+          else py = (dy >= 0 ? 1 : -1) * (o.oy / 2 + 0.4);
+          // pins yield more than illustrations; overview dots stay exactly on their true spot
+          let wa = A.kind === 'pin' ? 0.7 : 0.5, wc = C.kind === 'pin' ? 0.7 : 0.5;
+          if (A.fixed && C.fixed) continue;
+          if (A.fixed) { wa = 0; wc = 1; }
+          if (C.fixed) { wc = 0; wa = 1; }
+          const sum = wa + wc;
+          A.ox -= px * 2 * wa / sum; A.oy -= py * 2 * wa / sum;
+          C.ox += px * 2 * wc / sum; C.oy += py * 2 * wc / sum;
+        }
+      }
+      // keep inside viewport and limit drift; spring back toward anchor
+      for (const it of items) {
+        if (it.fixed) { it.ox = 0; it.oy = 0; continue; }
+        const maxD = it.kind === 'pin' ? (isDesktop() ? 150 : 110) : (overview ? 120 : 170);
+        const d = Math.hypot(it.ox, it.oy);
+        if (d > maxD) { it.ox *= maxD / d; it.oy *= maxD / d; }
+        it.ox *= 0.996; it.oy *= 0.996;
+        const r = rect(it);
+        const side = it.kind === 'art' ? 28 : 2;
+        if (r.l < vp.l + side) it.ox += vp.l + side - r.l;
+        if (r.r > vp.r - side) it.ox -= r.r - (vp.r - side);
+        if (r.t < vp.t + 34) it.oy += vp.t + 34 - r.t;
+        if (r.b > vp.b - 64) it.oy -= r.b - (vp.b - 64);
+        applyBankClamp(it);
+      }
+      if (!movedAny && iter > 4) break;
+    }
+    for (const it of items) {
+      const el = markerEls[it.id];
+      const inner = el.querySelector('.inner');
+      inner.style.setProperty('--ox', (it.ox / view.s).toFixed(2) + 'px');
+      inner.style.setProperty('--oy', (it.oy / view.s).toFixed(2) + 'px');
+      off[it.id] = [it.ox, it.oy];
+      if (Math.hypot(it.ox, it.oy) > 7) el.classList.add('moved');
+    }
+    // labels: hide those that still collide with any art/pin/label
+    const obstacles = items.map(rect);
+    const liveBody = it => {
+      const el = markerEls[it.id];
+      if (it.kind !== 'art') { const r = el.querySelector('.pin').getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; }
+      const bs = [el.querySelector('img').getBoundingClientRect(), el.querySelector('.badge').getBoundingClientRect()];
+      return { l: Math.min(...bs.map(r => r.left)), t: Math.min(...bs.map(r => r.top)), r: Math.max(...bs.map(r => r.right)), b: Math.max(...bs.map(r => r.bottom)) };
+    };
+    const placed = [];
+    const order = arts.slice().sort((a, b) => (LANDMARKS.has(b.id) - LANDMARKS.has(a.id)) || a.id.localeCompare(b.id));
+    const labelPass = () => {
+    placed.length = 0;
+    for (const b of order) {
+      const el = markerEls[b.id];
+      el.classList.remove('lbl-hide', 'lbl-above');
+      const lab = el.querySelector('.label');
+      const lr = lab.getBoundingClientRect();
+      if (!lr.width) continue;
+      const box = { l: lr.left, t: lr.top, r: lr.right, b: lr.bottom };
+      const hit = obstacles.some(o => {
+        // ignore own illustration box? own box includes label area, so compare against others only
+        return false;
+      });
+      let bad = false;
+      const ovNow = activeRoute === 'all' && !detailMode();
+      for (const it of items) {
+        if (it.id === b.id) continue;
+        if (ovNow && it.kind === 'pin') continue; // overview dots may sit under a landmark label
+        if (overlap(box, ovNow ? liveBody(it) : rect(it), 1)) { bad = true; break; }
+      }
+      if (!bad) for (const p of placed) if (overlap(box, p, 1)) { bad = true; break; }
+      if (bad) {
+        el.classList.add('lbl-above');
+        const lr2 = lab.getBoundingClientRect();
+        const box2 = { l: lr2.left, t: lr2.top, r: lr2.right, b: lr2.bottom };
+        let bad2 = false;
+        for (const it of items) {
+          if (it.id === b.id) {
+            // own badge/art: label above sits above art, ok unless overlapping badge
+            continue;
+          }
+          if (ovNow && it.kind === 'pin') continue;
+          if (overlap(box2, ovNow ? liveBody(it) : rect(it), 1)) { bad2 = true; break; }
+        }
+        if (!bad2) for (const p of placed) if (overlap(box2, p, 1)) { bad2 = true; break; }
+        if (bad2) { el.classList.remove('lbl-above'); el.classList.add('lbl-hide'); }
+        else placed.push(box2);
+      } else placed.push(box);
+      void hit;
+    }
+    };
+    labelPass();
+    // pull any art/label that still crosses the viewport edge back inside
+    const vr = viewport.getBoundingClientRect();
+    for (let pass = 0; pass < 3; pass++) {
+      for (const it of items) {
+        if (it.kind !== 'art') continue;
+        const el = markerEls[it.id];
+        const boxes = [el.querySelector('img').getBoundingClientRect(), el.querySelector('.badge').getBoundingClientRect()];
+        if (!el.classList.contains('lbl-hide')) boxes.push(el.querySelector('.label').getBoundingClientRect());
+        let left = Math.min(...boxes.map(r => r.left));
+        let right = Math.max(...boxes.map(r => r.right));
+        let dx = 0, dy = 0;
+        if (left < vr.left + 6) dx = vr.left + 6 - left;
+        else if (right > vr.right - 6) dx = vr.right - 6 - right;
+        let top = Math.min(...boxes.map(r => r.top));
+        let bot = Math.max(...boxes.map(r => r.bottom));
+        const legend = document.getElementById('overview-legend');
+        const cap = document.getElementById('route-caption');
+        let topLimit = vr.top + 6;
+        for (const banner of [legend, cap]) {
+          if (banner && !banner.hidden && getComputedStyle(banner).display !== 'none') {
+            const br = banner.getBoundingClientRect();
+            if (br.height > 0) topLimit = Math.max(topLimit, br.bottom + 4);
+          }
+        }
+        if (top < topLimit) dy = topLimit - top;
+        else if (bot > vr.bottom - 72) dy = vr.bottom - 72 - bot;
+        if (dx || dy) {
+          it.ox += dx; it.oy += dy;
+          el.querySelector('.inner').style.setProperty('--oy', (it.oy / view.s).toFixed(2) + 'px');
+          const inner = el.querySelector('.inner');
+          inner.style.setProperty('--ox', (it.ox / view.s).toFixed(2) + 'px');
+          if (Math.hypot(it.ox, it.oy) > 7) el.classList.add('moved');
+        }
+      }
+    }
+    for (const it of items) {
+      applyBankClamp(it);
+      const el = markerEls[it.id];
+      const inner = el.querySelector('.inner');
+      inner.style.setProperty('--ox', (it.ox / view.s).toFixed(2) + 'px');
+      inner.style.setProperty('--oy', (it.oy / view.s).toFixed(2) + 'px');
+      off[it.id] = [it.ox, it.oy];
+      el.classList.toggle('moved', Math.hypot(it.ox, it.oy) > 7);
+    }
+    // overview: separate landmark drawings (incl. badges + labels) in screen space, keep inside edges and on land
+    if (activeRoute === 'all' && !detailMode()) { console.log("SEP", activeRoute, detailMode(), items.filter(i=>i.kind==="art").length);
+      const arts2 = items.filter(it => it.kind === 'art');
+      const boxOf = it => {
+        const el = markerEls[it.id];
+        const bs = [el.querySelector('img').getBoundingClientRect(), el.querySelector('.badge').getBoundingClientRect()];
+        if (!el.classList.contains('lbl-hide')) bs.push(el.querySelector('.label').getBoundingClientRect());
+        const l = Math.min(...bs.map(r => r.left)), t = Math.min(...bs.map(r => r.top));
+        const rr = Math.max(...bs.map(r => r.right)), bb = Math.max(...bs.map(r => r.bottom));
+        return { l, t, r: rr, b: bb };
+      };
+      const shift = (it, dx, dy) => {
+        if (!dx && !dy) return;
+        const k = view.s;
+        it.ox += dx; it.oy += dy;
+        const inner = markerEls[it.id].querySelector('.inner');
+        inner.style.setProperty('--ox', (it.ox / k).toFixed(2) + 'px');
+        inner.style.setProperty('--oy', (it.oy / k).toFixed(2) + 'px');
+      };
+      const vr2 = viewport.getBoundingClientRect();
+      for (let pass = 0; pass < 40; pass++) {
+        let moved = false;
+        for (let i = 0; i < arts2.length; i++) for (let j = i + 1; j < arts2.length; j++) {
+          const A = arts2[i], C = arts2[j];
+          const a = boxOf(A), c = boxOf(C);
+          const ox = Math.min(a.r, c.r) - Math.max(a.l, c.l) + 4;
+          const oy = Math.min(a.b, c.b) - Math.max(a.t, c.t) + 4;
+          if (ox <= 0 || oy <= 0) continue;
+          moved = true;
+          if (ox < oy) {
+            const dir = (a.l + a.r) <= (c.l + c.r) ? -1 : 1;
+            shift(A, dir * ox / 2, 0); shift(C, -dir * ox / 2, 0);
+          } else {
+            const dir = (a.t + a.b) <= (c.t + c.b) ? -1 : 1;
+            shift(A, 0, dir * oy / 2); shift(C, 0, -dir * oy / 2);
+          }
+        }
+        for (const it of arts2) {
+          const b = boxOf(it);
+          let dx = 0, dy = 0;
+          if (b.l < vr2.left + 6) dx = vr2.left + 6 - b.l;
+          else if (b.r > vr2.right - 6) dx = vr2.right - 6 - b.r;
+          if (b.t < vr2.top + 110) dy = vr2.top + 110 - b.t;
+          else if (b.b > vr2.bottom - 76) dy = vr2.bottom - 76 - b.b;
+          if (dx || dy) { shift(it, dx, dy); moved = true; }
+          const ox0 = it.ox, oy0 = it.oy; const pre = boxOf(it);
+          applyBankClamp(it);
+          if (it.id === '80' && pass < 3) console.log('80 pass', pass, 'pre', pre.l.toFixed(1), 'ox', ox0.toFixed(1), '->', it.ox.toFixed(1), it.oy.toFixed(1));
+          if (it.ox !== ox0 || it.oy !== oy0) { shift(it, 0, 0); moved = true; }
+        }
+        if (!moved) { console.log('SEP done pass', pass); break; }
+      }
+      for (const it of arts2) { const bb = boxOf(it); console.log('SEP end', it.id, bb.l.toFixed(1), it.ox.toFixed(1), vr2.left); }
+      for (const it of arts2) {
+        off[it.id] = [it.ox, it.oy];
+        markerEls[it.id].classList.toggle('moved', Math.hypot(it.ox, it.oy) > 7);
+      }
+    }
+    // strict riverbank fidelity: nudge any displayed marker whose footprint touches water back onto land
+    {
+      const vr = viewport.getBoundingClientRect();
+      const toMap = (x, y) => [(x - vr.left - view.x) / view.s / U + WX0, (y - vr.top - view.y) / view.s / U + WZ0];
+      const foot = id => {
+        const m = markerEls[id];
+        const art = m.classList.contains('as-art');
+        const el = art ? m.querySelector('img') : m.querySelector('.pin');
+        return el.getBoundingClientRect();
+      };
+      const hits = id => {
+        const r = foot(id); if (!r.width) return 0;
+        let h = 0;
+        for (let i = 0; i <= 8; i++) for (let j = 0; j <= 8; j++) {
+          if (inAnyWater(toMap(r.left + r.width * i / 8, r.top + r.height * j / 8))) h++;
+        }
+        return h;
+      };
+      const mv = (it, dx, dy) => {
+        it.ox += dx; it.oy += dy;
+        const inner = markerEls[it.id].querySelector('.inner');
+        inner.style.setProperty('--ox', (it.ox / view.s).toFixed(2) + 'px');
+        inner.style.setProperty('--oy', (it.oy / view.s).toFixed(2) + 'px');
+      };
+      for (const it of items) {
+        const m = markerEls[it.id];
+        if (m.classList.contains('dim')) continue;
+        if (!hits(it.id)) continue;
+        const ox0 = it.ox, oy0 = it.oy;
+        let best = null;
+        for (let rad = 4; rad <= 220 && !best; rad += 4) {
+          for (let k = 0; k < 24; k++) {
+            const ang = k * Math.PI / 12;
+            const dx = Math.cos(ang) * rad, dy = Math.sin(ang) * rad;
+            mv(it, dx, dy);
+            const h = hits(it.id);
+            mv(it, -dx, -dy);
+            if (h === 0) {
+              // prefer moving back toward the true anchor
+              const score = rad + 0.6 * (Math.hypot(ox0 + dx, oy0 + dy) - Math.hypot(ox0, oy0));
+              if (!best || score < best.score) best = { dx, dy, score };
+            }
+          }
+        }
+        if (best) mv(it, best.dx, best.dy);
+        else mv(it, -ox0, -oy0);
+        off[it.id] = [it.ox, it.oy];
+        m.classList.toggle('moved', Math.hypot(it.ox, it.oy) > 7);
+      }
+    }
+    if (activeRoute === 'all' && !detailMode()) labelPass(); // re-place labels after landmark separation
+    if (activeRoute !== 'all') drawRoutePath(activeRoute);
+    drawLeaders(items);
+    window.__items = items;
+    window.__waterCheck = () => {
+      const vr = viewport.getBoundingClientRect();
+      const toMap = (x, y) => [(x - vr.left - view.x) / view.s / U + WX0, (y - vr.top - view.y) / view.s / U + WZ0];
+      const res = [];
+      for (const m of document.querySelectorAll('.marker')) {
+        if (m.classList.contains('dim') || m.classList.contains('pin-hide')) continue;
+        const art = m.classList.contains('as-art');
+        const el = art ? m.querySelector('img') : m.querySelector('.pin');
+        const r = el.getBoundingClientRect();
+        if (!r.width) continue;
+        let hits = 0, n = 0;
+        for (let i = 0; i <= 6; i++) for (let j = 0; j <= 6; j++) {
+          const x = r.left + r.width * i / 6, y = r.top + r.height * j / 6;
+          n++;
+          if (inAnyWater(toMap(x, y))) hits++;
+        }
+        if (hits) res.push(m.dataset.id + (art ? ' art ' : ' pin ') + hits + '/' + n);
+      }
+      return res.join(', ') || 'none';
+    };
+  }
+  function drawLeaders(items) {
+    let g = document.getElementById('leaders');
+    if (!g) {
+      g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      g.id = 'leaders';
+      pathSvg.appendChild(g);
+    }
+    const parts = [];
+    const overviewNow = activeRoute === 'all' && !detailMode();
+    for (const it of items) {
+      if (overviewNow) continue; // overview stays clean: no leader lines
+      if (activeRoute !== 'all') continue; // route view: no dotted leader lines
+      if (it.fixed) continue;
+      if (Math.hypot(it.ox, it.oy) <= 26) continue;
+      const b = byId[it.id];
+      const col = ROUTES[b.route].color;
+      // end point: bottom-center of displaced art, or center of displaced pin
+      const ex = it.ax + it.ox, ey = it.ay + it.oy + (it.kind === 'pin' ? 0 : 0);
+      const vr0 = viewport.getBoundingClientRect();
+      const x1 = (it.ax - vr0.left - view.x) / view.s / U + WX0;
+      const y1 = (it.ay - vr0.top - view.y) / view.s / U + WZ0;
+      const x2 = (ex - vr0.left - view.x) / view.s / U + WX0;
+      const y2 = (ey - vr0.top - view.y) / view.s / U + WZ0;
+      parts.push('<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="' + col + '" stroke-width="1.2" stroke-dasharray="2 3" opacity="0.75" vector-effect="non-scaling-stroke"/>');
+      parts.push('<circle cx="' + x1 + '" cy="' + y1 + '" r="2.6" fill="' + col + '" stroke="#fff" stroke-width="1" vector-effect="non-scaling-stroke"/>');
+    }
+    g.innerHTML = parts.join('');
+  }
+
+  // Spread the buildings of the current view apart in map space (elastic schematic layout)
+  // so constant-size drawings stop overlapping without being flung far from their true spots.
+  function artFootprint(id) {
+    const el = markerEls[id];
+    const img = el.querySelector('img');
+    const w = parseFloat(getComputedStyle(el.querySelector('.art')).width) || 56;
+    const ratio = img.naturalWidth ? img.naturalHeight / img.naturalWidth : 0.7;
+    return { w, h: w * ratio };
+  }
+  function placeMarkers() {
+    for (const b of B) {
+      const el = markerEls[b.id];
+      el.style.left = ((LP(b)[0] - WX0) * U) + 'px';
+      el.style.top = ((LP(b)[1] - WZ0) * U) + 'px';
+    }
+  }
+  function spreadLayout(ids, s, opts) {
+    const k = s * U; // px per map unit
+    const pinned = (opts && opts.pinned) || new Set();
+    const items = ids.map(id => {
+      const f = artFootprint(id);
+      const lab = opts && opts.labels ? 16 : 4;
+      return { id, p: byId[id].pos.slice(), x: byId[id].pos[0], z: byId[id].pos[1],
+        l: -f.w / 2 - 11, r: f.w / 2 + 3, t: -f.h - 11, b: lab, fixed: pinned.has(id) };
+    });
+    const gap = 5;
+    for (let iter = 0; iter < 300; iter++) {
+      let moved = false;
+      for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) {
+        const A = items[i], C = items[j];
+        if (A.fixed && C.fixed) continue;
+        const al = A.x + A.l / k, ar = A.x + A.r / k, at = A.z + A.t / k, ab = A.z + A.b / k;
+        const cl = C.x + C.l / k, cr = C.x + C.r / k, ct = C.z + C.t / k, cb = C.z + C.b / k;
+        const ox = Math.min(ar, cr) - Math.max(al, cl) + gap / k;
+        const oy = Math.min(ab, cb) - Math.max(at, ct) + gap / k;
+        if (ox <= 0 || oy <= 0) continue;
+        moved = true;
+        const acx = (al + ar) / 2, acy = (at + ab) / 2, ccx = (cl + cr) / 2, ccy = (ct + cb) / 2;
+        let dx = ccx - acx, dy = ccy - acy;
+        if (Math.abs(dx) < 1e-6 && Math.abs(dy) < 1e-6) { dx = 1; dy = -0.5; }
+        let px = 0, py = 0;
+        if (ox < oy) px = (dx >= 0 ? 1 : -1) * ox / 2; else py = (dy >= 0 ? 1 : -1) * oy / 2;
+        const wa = A.fixed ? 0 : 1, wc = C.fixed ? 0 : 1, sum = wa + wc;
+        A.x -= px * 2 * wa / sum; A.z -= py * 2 * wa / sum;
+        C.x += px * 2 * wc / sum; C.z += py * 2 * wc / sum;
+      }
+      for (const it of items) {
+        if (it.fixed) continue;
+        // gentle spring toward true position
+        it.x += (it.p[0] - it.x) * 0.01; it.z += (it.p[1] - it.z) * 0.01;
+        const fx = clampToLand(it.id, [it.x, it.z]);
+        if (fx) { it.x = fx[0]; it.z = fx[1]; }
+      }
+      if (!moved && iter > 3) break;
+    }
+    return items;
+  }
+  function computeRouteLayout(routeId) {
+    for (const b of B) delete layoutPos[b.id];
+    if (routeId === 'all') {
+      // overview: spread the landmark drawings apart; dots stay on their true spots
+      computeHome();
+      const ids = [...LANDMARKS];
+      const res = []; // overview landmarks are separated in screen space below
+      for (const it of res) layoutPos[it.id] = [it.x, it.z];
+      placeMarkers();
+      return;
+    }
+    const ids = ROUTES[routeId].order;
+    let s = fitBox(posBox(ids, 300), routePad(), 1.0).s;
+    for (let pass = 0; pass < 4; pass++) {
+      const res = spreadLayout(ids, s, { labels: false });
+      for (const b of B) delete layoutPos[b.id];
+      for (const it of res) layoutPos[it.id] = [it.x, it.z];
+      s = fitBox(posBox(ids, 300, true), routePad(), 1.0).s;
+    }
+    placeMarkers();
+  }
+
+  function posBox(ids, padUnits, useLayout) {
     let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
     for (const id of ids) {
-      const b = byId[id], el = markerEls[id];
-      // use layout sizes (independent of the current zoom transform)
-      const wM = el.offsetWidth / U, hM = el.offsetHeight / U;
-      x0 = Math.min(x0, b.pos[0] - wM / 2); x1 = Math.max(x1, b.pos[0] + wM / 2);
-      z1 = Math.max(z1, b.pos[1] + 4); z0 = Math.min(z0, b.pos[1] - hM - 26);
+      const p = useLayout ? LP(byId[id]) : byId[id].pos;
+      x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]);
+      z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]);
     }
-    return { x0, z0, x1, z1 };
+    const m = padUnits || 0;
+    return { x0: x0 - m, x1: x1 + m, z0: z0 - m, z1: z1 + m };
   }
   function fitBox(box, pad, maxS) {
     const { w, h } = vpSize();
-    const bw = (box.x1 - box.x0) * U, bh = (box.z1 - box.z0) * U;
-    const s = Math.min((w - pad.l - pad.r) / bw, (h - pad.t - pad.b) / bh, maxS || 1.2);
+    const bw = Math.max(1, (box.x1 - box.x0) * U), bh = Math.max(1, (box.z1 - box.z0) * U);
+    const s = Math.min((w - pad.l - pad.r) / bw, (h - pad.t - pad.b) / bh, maxS || 10);
     const cx = ((box.x0 + box.x1) / 2 - WX0) * U * s, cz = ((box.z0 + box.z1) / 2 - WZ0) * U * s;
     const vx = pad.l + (w - pad.l - pad.r) / 2, vy = pad.t + (h - pad.t - pad.b) / 2;
     return { s, x: vx - cx, y: vy - cz };
@@ -244,16 +767,19 @@
       view.x = from.x + (target.x - from.x) * k;
       view.y = from.y + (target.y - from.y) * k;
       apply();
-      if (t < 1) anim = requestAnimationFrame(step); else anim = null;
+      if (t < 1) anim = requestAnimationFrame(step); else { anim = null; resolveLabels(); }
     };
     anim = requestAnimationFrame(step);
   }
-  function isDesktop() { return window.innerWidth >= 900; }
-  function homePad() { return isDesktop() ? { l: 60, r: 60, t: 40, b: 70 } : { l: 14, r: 14, t: 22, b: 84 }; }
-  function computeHome() { apply(); homeView = fitBox(markerBox(ALL_ORDER), homePad(), 0.9); }
+  function homePad() { return isDesktop() ? { l: 70, r: 70, t: 40, b: 70 } : { l: 48, r: 12, t: 16, b: 76 }; }
+  function computeHome() {
+    // include East Lake edge for three-towns context
+    const box = posBox(ALL_ORDER, 900);
+    box.x1 = Math.max(box.x1, 12200);
+    homeView = fitBox(box, homePad(), 0.9);
+  }
   function goHome(animated) { computeHome(); if (animated) animateTo(homeView, 600); else { Object.assign(view, homeView); apply(); } }
-
-  const MIN_S = () => (homeView ? homeView.s * 0.7 : 0.1), MAX_S = 1.6;
+  const MIN_S = () => (homeView ? homeView.s * 0.75 : 0.005), MAX_S = 1.2;
   function zoomAt(factor, px, py, animated) {
     const ns = Math.max(MIN_S(), Math.min(MAX_S, view.s * factor));
     const k = ns / view.s;
@@ -263,11 +789,11 @@
 
   // pointer gestures
   const pointers = new Map();
-  let lastPinch = null, moved = false, downTarget = null;
+  let lastPinch = null, moved = false;
   viewport.addEventListener('pointerdown', e => {
     viewport.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (pointers.size === 1) { moved = false; downTarget = e.target; }
+    if (pointers.size === 1) moved = false;
     if (pointers.size === 2) { const [a, b] = [...pointers.values()]; lastPinch = { d: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 }; }
     viewport.classList.add('dragging');
     hideHint();
@@ -313,23 +839,29 @@
     if (moved) return;
     if (!e.target.closest('.marker')) { if (!card.hidden) closeSheets(); }
   });
-  // suppress click after drag on markers
   markersEl.addEventListener('click', e => { if (moved) { e.stopPropagation(); e.preventDefault(); } }, true);
-
   document.getElementById('zoom-ctl').addEventListener('click', e => {
     const btn = e.target.closest('button'); if (!btn) return;
     const { w, h } = vpSize();
-    if (btn.dataset.zoom === 'in') zoomAt(1.35, w / 2, h / 2, true);
-    if (btn.dataset.zoom === 'out') zoomAt(1 / 1.35, w / 2, h / 2, true);
-    if (btn.dataset.zoom === 'reset') { if (activeRoute !== 'all') fitRoute(activeRoute, true); else goHome(true); }
+    if (btn.dataset.zoom === 'in') zoomAt(1.4, w / 2, h / 2, true);
+    if (btn.dataset.zoom === 'out') zoomAt(1 / 1.4, w / 2, h / 2, true);
+    if (btn.dataset.zoom === 'reset') { forced.clear(); if (activeRoute !== 'all') fitRoute(activeRoute, true); else goHome(true); }
   });
   const hint = document.getElementById('hint');
   let hintTimer = setTimeout(() => hint.classList.add('hide'), 6000);
   function hideHint() { hint.classList.add('hide'); clearTimeout(hintTimer); }
 
   // ================= routes =================
-  let activeRoute = 'all';
   const caption = document.getElementById('route-caption');
+  function buildPills() {
+    const nav = document.getElementById('routes');
+    let html = '<button class="pill active" data-route="all"><span class="dot dot-all"></span>全部 <em>(80)</em></button>';
+    for (const rid of ROUTE_ORDER) {
+      const r = ROUTES[rid];
+      html += '<button class="pill" data-route="' + rid + '"><span class="dot" style="background:' + r.color + '"></span>' + esc(r.short) + ' <em>' + r.order.length + '</em></button>';
+    }
+    nav.innerHTML = html;
+  }
   function smoothPath(points) {
     if (points.length < 2) return '';
     let d = 'M' + points[0][0] + ' ' + points[0][1];
@@ -341,41 +873,105 @@
     }
     return d;
   }
+  // walking order per route: nearest-neighbour + 2-opt (+ or-opt) on true positions, checked for self-crossings
+  const walkOrders = {};
+  function computeWalkOrder(routeId) {
+    const r = ROUTES[routeId];
+    const cacheKey = routeId + '@' + view.s.toFixed(4) + ':' + (isDesktop() ? 'd' : 'm');
+    if (walkOrders[cacheKey]) return walkOrders[cacheKey];
+    const ids = r.order;
+    // order along the positions actually displayed (layout + screen offset), so the drawn line never crosses itself
+    const P = id => displayedMapPos(id);
+    const D = (a, b) => Math.hypot(P(a)[0] - P(b)[0], P(a)[1] - P(b)[1]);
+    const len = o => { let s = 0; for (let i = 1; i < o.length; i++) s += D(o[i - 1], o[i]); return s; };
+    const cross = (a, b, c, d) => { const t = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]); const d1 = t(c, d, a), d2 = t(c, d, b), d3 = t(a, b, c), d4 = t(a, b, d); return ((d1 > 0) !== (d2 > 0)) && ((d3 > 0) !== (d4 > 0)); };
+    const crossings = o => { let c = 0; for (let i = 0; i < o.length - 1; i++) for (let j = i + 2; j < o.length - 1; j++) if (cross(P(o[i]), P(o[i + 1]), P(o[j]), P(o[j + 1]))) c++; return c; };
+    const improve = start => {
+      let best = start.slice(), changed = true;
+      while (changed) {
+        changed = false;
+        for (let i = 0; i < best.length - 2; i++) for (let k = i + 1; k < best.length - 1; k++) {
+          const cand = best.slice(0, i + 1).concat(best.slice(i + 1, k + 1).reverse(), best.slice(k + 1));
+          if (len(cand) < len(best) - 1e-6) { best = cand; changed = true; }
+        }
+        // or-opt: move a single stop elsewhere
+        for (let i = 0; i < best.length; i++) for (let j = 0; j < best.length; j++) {
+          if (j === i || j === i - 1) continue;
+          const rest = best.filter((_, k) => k !== i);
+          const at = j > i ? j - 1 : j;
+          const cand = rest.slice(0, at + 1).concat([best[i]], rest.slice(at + 1));
+          if (len(cand) < len(best) - 1e-6) { best = cand; changed = true; }
+        }
+      }
+      return best;
+    };
+    let best = null;
+    for (const st of ids) {
+      const left = new Set(ids); const nn = [st]; left.delete(st);
+      while (left.size) {
+        let b = null, bd = Infinity;
+        for (const id of left) { const d = D(nn[nn.length - 1], id); if (d < bd) { bd = d; b = id; } }
+        nn.push(b); left.delete(b);
+      }
+      for (const o of [improve(nn)].flatMap(o => [o, o.slice().reverse()])) {
+        const c = crossings(o), l = len(o);
+        if (!best || c < best.c || (c === best.c && l < best.l)) best = { o, c, l };
+      }
+    }
+    walkOrders[cacheKey] = best.o;
+    return best.o;
+  }
+  function displayedMapPos(id) {
+    const p = LP(byId[id]), o = off[id] || [0, 0];
+    return [p[0] + o[0] / (view.s * U), p[1] + o[1] / (view.s * U)];
+  }
   function drawRoutePath(routeId) {
+    const lg = document.getElementById('leaders');
+    if (lg) lg.remove();
     if (routeId === 'all') { pathSvg.innerHTML = ''; return; }
     const r = ROUTES[routeId];
-    const P = r.order.map(id => anchor(byId[id]));
-    const d = smoothPath(P);
+    const P = [];
+    computeWalkOrder(routeId).forEach(id => {
+      const p = displayedMapPos(id);
+      if (P.length && Math.hypot(P[P.length - 1][0] - p[0], P[P.length - 1][1] - p[1]) < 5) return;
+      P.push(p);
+    });
+    const d = P.map((p, i) => (i ? 'L' : 'M') + p[0] + ' ' + p[1]).join(' ');
     pathSvg.innerHTML =
-      '<path d="' + d + '" fill="none" stroke="#FFFFFF" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" opacity="0.85"/>' +
-      '<path class="route-line" d="' + d + '" fill="none" stroke="' + r.color + '" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="26 22"/>' +
-      '<style>.route-line{animation: dashmove 1.6s linear infinite;}@keyframes dashmove{to{stroke-dashoffset:-48;}}</style>';
+      '<path d="' + d + '" fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" opacity="0.85" vector-effect="non-scaling-stroke" style="stroke-width:7px"/>' +
+      '<path class="route-line" d="' + d + '" fill="none" stroke="' + r.color + '" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 6" opacity="0.9" vector-effect="non-scaling-stroke"/>' +
+      P.map((p, i) => '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="3.2" fill="#fff" stroke="' + r.color + '" stroke-width="1.6" vector-effect="non-scaling-stroke"/>').join('');
+  }
+  function routePad() {
+    const pad = homePad();
+    pad.t += isDesktop() ? 70 : 64;   // room for illustrations above anchor + banner
+    pad.l += isDesktop() ? 40 : 34; pad.r += isDesktop() ? 40 : 34;
+    pad.b += 26;
+    if (!card.hidden && !isDesktop()) pad.b = Math.max(pad.b, vpSize().h * 0.5);
+    return pad;
   }
   function fitRoute(routeId, animated) {
-    const ids = routeId === 'all' ? ALL_ORDER : ROUTES[routeId].order;
-    const pad = homePad();
-    if (routeId !== 'all') pad.t += 34;
-    if (!card.hidden && !isDesktop()) pad.b = Math.max(pad.b, vpSize().h * 0.5);
-    const target = fitBox(markerBox(ids), pad, routeId === 'all' ? 0.9 : 1.0);
-    if (routeId === 'all') homeView = fitBox(markerBox(ALL_ORDER), homePad(), 0.9);
+    if (routeId === 'all') { goHome(animated); return; }
+    const target = fitBox(posBox(ROUTES[routeId].order, 300, true), routePad(), 1.0);
     if (animated) animateTo(target, 650); else { Object.assign(view, target); apply(); }
   }
   function setRoute(routeId, opts) {
     activeRoute = routeId;
+    computeRouteLayout(routeId);
+    forced.clear();
     document.querySelectorAll('.pill').forEach(p => p.classList.toggle('active', p.dataset.route === routeId));
-    for (const b of B) {
-      const el = markerEls[b.id];
-      el.classList.toggle('dim', routeId !== 'all' && b.route !== routeId);
-    }
     drawRoutePath(routeId);
     if (routeId === 'all') { caption.hidden = true; }
     else {
       const r = ROUTES[routeId];
       caption.hidden = false;
       caption.style.setProperty('--c', r.color);
-      caption.textContent = r.name + ' · ' + r.order.map(id => id).join(' → ');
+      caption.innerHTML = '<b>' + esc(r.name) + '</b><span>' + r.order.length + ' 处 · 约 ' + r.km.toFixed(1) + ' km · 步行 ' + r.min + ' 分钟</span>';
     }
-    if (!opts || opts.fit !== false) fitRoute(routeId, true);
+    refreshLOD();
+    if (!opts || opts.fit !== false) fitRoute(routeId, !opts || opts.animated !== false);
+    const pill = document.querySelector('.pill[data-route="' + routeId + '"]');
+    if (pill && pill.scrollIntoView) pill.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
   }
   document.getElementById('routes').addEventListener('click', e => {
     const p = e.target.closest('.pill'); if (!p) return;
@@ -389,54 +985,60 @@
   const backdrop = document.getElementById('backdrop');
   const cardScroll = document.getElementById('card-scroll');
   let currentId = null;
-
-  function navList() { return activeRoute === 'all' ? ALL_ORDER : ROUTES[activeRoute].order; }
-
+  function navList() {
+    if (activeRoute !== 'all') return ROUTES[activeRoute].order;
+    if (currentId) return ROUTES[byId[currentId].route].order;
+    return ALL_ORDER;
+  }
   function renderCard(id) {
     const b = byId[id], r = ROUTES[b.route];
     card.style.setProperty('--c', r.color);
     cardScroll.innerHTML =
       '<div class="banner"><span class="banner-no">' + b.id + '</span><img src="' + b.img + '" alt="' + esc(b.name) + ' 钢笔线稿"></div>' +
-      '<span class="route-tag">' + esc(r.name) + '</span>' +
-      '<h2 id="card-title">' + esc(b.name) + '</h2>' +
-      '<p class="en">' + esc(b.en) + '</p>' +
+      '<div class="tags"><span class="route-tag">' + esc(r.short) + ' · 第 ' + (r.order.indexOf(id) + 1) + ' 站</span><span class="level-tag">' + esc(b.level) + '</span></div>' +
+      '<h2 id="card-title"><span class="no">' + b.id + '</span>' + esc(b.name) + '</h2>' +
+      '<p class="en">' + esc(b.district) + '</p>' +
       '<div class="chips">' +
-        '<span class="chip"><small>建成年代</small><span>' + esc(b.year) + '</span></span>' +
-        '<span class="chip"><small>建筑风格</small><span>' + esc(b.style) + '</span></span>' +
-        '<span class="chip"><small>现址</small><span>' + esc(b.addr) + '</span></span>' +
+        '<span class="chip"><small>年代</small><span>' + esc(b.year) + '</span></span>' +
+        '<span class="chip"><small>类型 · 风格</small><span>' + esc(b.style) + '</span></span>' +
+        '<span class="chip wide"><small>地址</small><span>' + esc(b.addr) + '</span></span>' +
       '</div>' +
       '<div class="sec"><h3>前世今生</h3><p>' + esc(b.history) + '</p></div>' +
-      '<div class="fun"><h3>趣历史</h3><p>' + esc(b.fun) + '</p></div>';
+      (b.fun ? '<div class="fun"><h3>趣历史</h3><p>' + esc(b.fun) + '</p></div>' : '');
     cardScroll.scrollTop = 0;
     const list = navList();
     const i = list.indexOf(id);
-    document.getElementById('nav-pos').textContent = (activeRoute === 'all' ? '全部' : ROUTES[activeRoute].short) + ' · ' + (i + 1) + ' / ' + list.length;
+    const rl = ROUTES[activeRoute !== 'all' ? activeRoute : b.route];
+    document.getElementById('nav-pos').textContent = rl.short + ' · ' + (i + 1) + ' / ' + list.length;
   }
   function showSheet(el) {
     backdrop.hidden = false; el.hidden = false;
     requestAnimationFrame(() => { backdrop.classList.add('show'); el.classList.add('show'); });
   }
-  function hideSheet(el, done) {
+  function hideSheet(el) {
     el.classList.remove('show');
-    setTimeout(() => { el.hidden = true; if (done) done(); }, 380);
+    setTimeout(() => { el.hidden = true; }, 380);
   }
-  function focusBuilding(id, animated) {
+  function focusBuilding(id, animated, forCard) {
     const b = byId[id];
     const { w, h } = vpSize();
-    const s = Math.max(view.s, homeView.s * 1.25);
+    let s = view.s;
+    if (activeRoute === 'all' && homeView) s = Math.max(view.s, homeView.s * 2.6);
+    if (activeRoute !== 'all') s = Math.max(view.s, view.s);
     let vx, vy;
-    if (isDesktop()) { vx = (w - 460) / 2; vy = h * 0.5; }
-    else { vx = w / 2; vy = h * 0.25; }
-    const target = { s, x: vx - (b.pos[0] - WX0) * U * s, y: vy - (b.pos[1] - WZ0 - 60) * U * s };
+    if (isDesktop()) { vx = (w - 460) / 2; vy = h * 0.55; }
+    else { vx = w / 2; vy = forCard ? h * 0.24 : h * 0.5; }
+    const target = { s, x: vx - (b.pos[0] - WX0) * U * s, y: vy - (b.pos[1] - WZ0) * U * s };
     if (animated) animateTo(target, 600); else { Object.assign(view, target); apply(); }
   }
   function openCard(id, opts) {
     if (!dir.hidden) hideSheet(dir);
     currentId = id;
+    ensureImg(id);
     for (const b of B) markerEls[b.id].classList.toggle('selected', b.id === id);
     renderCard(id);
     showSheet(card);
-    focusBuilding(id, !opts || opts.animated !== false);
+    focusBuilding(id, !opts || opts.animated !== false, true);
     const el = markerEls[id]; el.classList.remove('pulse'); void el.offsetWidth; el.classList.add('pulse');
   }
   function closeSheets() {
@@ -462,8 +1064,6 @@
   }
   document.getElementById('prev-stop').addEventListener('click', () => step(-1));
   document.getElementById('next-stop').addEventListener('click', () => step(1));
-
-  // swipe down to close
   document.querySelectorAll('.sheet').forEach(sh => {
     let sy = null;
     sh.addEventListener('touchstart', e => { sy = e.touches[0].clientY; sh.dataset.st = sh.querySelector('.card-scroll, .dir-scroll').scrollTop; }, { passive: true });
@@ -475,64 +1075,89 @@
     }, { passive: true });
   });
 
-  // ================= directory =================
+  // ================= directory + search =================
   const dirScroll = document.getElementById('dir-scroll');
-  function buildDir() {
-    let html = '';
-    for (const rk of ['bagong', 'bund', 'fengyun']) {
-      const r = ROUTES[rk];
-      html += '<div class="dir-group" style="--c:' + r.color + '"><h3>' + r.name + '</h3>';
-      const ids = B.filter(b => b.route === rk).map(b => b.id).sort();
-      for (const id of ids) {
-        const b = byId[id];
-        html += '<button class="dir-item" data-id="' + id + '" style="--c:' + r.color + '">' +
-          '<span class="no">' + id + '</span>' +
-          '<span class="thumb"><img src="' + b.img + '" alt="" loading="lazy"></span>' +
-          '<span class="txt"><b>' + esc(b.name) + '</b><small>' + esc(b.year) + ' · ' + esc(b.addr) + '</small></span>' +
-          '<span class="go">›</span></button>';
-      }
+  const dirQ = document.getElementById('dir-q');
+  function dirItem(b) {
+    return '<button class="dir-item" data-id="' + b.id + '">' +
+      '<span class="no">' + b.id + '</span>' +
+      '<img data-src="' + b.img + '" alt="" loading="lazy" decoding="async">' +
+      '<span class="txt"><b>' + esc(b.name) + '</b><small>' + esc(b.year) + ' · ' + esc(b.addr) + '</small></span>' +
+      '<span class="go">›</span></button>';
+  }
+  function buildDir(query) {
+    const q = (query || '').trim().toLowerCase();
+    const match = b => {
+      if (!q) return true;
+      const qn = /^\d$/.test(q) ? '0' + q : q;
+      return b.id === qn || b.id.includes(qn) || b.name.toLowerCase().includes(q) || b.addr.toLowerCase().includes(q) || b.district.toLowerCase().includes(q);
+    };
+    let html = '', count = 0;
+    for (const rid of ROUTE_ORDER) {
+      const r = ROUTES[rid];
+      const items = r.order.map(id => byId[id]).filter(match);
+      if (!items.length) continue;
+      count += items.length;
+      html += '<div class="dir-group" style="--c:' + r.color + '"><h3><span class="dot" style="background:' + r.color + '"></span>' + esc(r.name) + '<small>' + r.range + ' · ' + items.length + ' 处 · 约 ' + r.km.toFixed(1) + ' km · ' + r.min + ' 分钟</small></h3>';
+      html += items.map(dirItem).join('');
       html += '</div>';
     }
+    if (!count) html = '<p class="dir-empty">没有找到“' + esc(query) + '”，试试编号（如 29）、建筑名（如 巴公）或街道（如 洞庭街）。</p>';
     dirScroll.innerHTML = html;
+    dirScroll.querySelectorAll('img[data-src]').forEach(im => { im.src = im.dataset.src; });
   }
+  dirQ.addEventListener('input', () => buildDir(dirQ.value));
   document.getElementById('btn-dir').addEventListener('click', () => {
     if (!card.hidden) hideSheet(card);
+    buildDir(dirQ.value);
     showSheet(dir);
   });
   dirScroll.addEventListener('click', e => {
     const it = e.target.closest('.dir-item'); if (!it) return;
     const b = byId[it.dataset.id];
     hideSheet(dir);
-    if (activeRoute !== 'all' && b.route !== activeRoute) setRoute('all', { fit: false });
+    backdrop.classList.remove('show');
+    setTimeout(() => { backdrop.hidden = true; }, 300);
+    if (activeRoute !== 'all' && b.route !== activeRoute) setRoute(b.route, { fit: false });
+    forced.add(b.id);
     setTimeout(() => openCard(b.id), 120);
   });
 
   // ================= init =================
   drawBase();
+  buildPills();
   buildMarkers();
-  buildDir();
+  buildDir('');
   function init() {
+    computeRouteLayout('all');
     computeHome();
     Object.assign(view, homeView); apply();
     const q = new URLSearchParams(location.search);
     const route = q.get('route');
-    if (route && (route === 'all' || ROUTES[route])) setRoute(route, { fit: true });
+    if (route && (route === 'all' || ROUTES[route])) setRoute(route, { fit: true, animated: false });
     const open = q.get('b');
-    if (open && byId[open.padStart(2, '0')]) {
-      setTimeout(() => openCard(open.padStart(2, '0'), { animated: false }), 50);
-    }
-    if (q.get('dir') === '1') showSheet(dir);
-  }
-  // wait for images so marker heights are known
-  const imgs = [...markersEl.querySelectorAll('img')];
-  Promise.all(imgs.map(im => im.complete ? Promise.resolve() : new Promise(res => { im.onload = im.onerror = res; }))).then(() => {
-    init();
+    if (open && byId[open.padStart(2, '0')]) setTimeout(() => openCard(open.padStart(2, '0'), { animated: false }), 50);
+    if (q.get('dir') === '1') { showSheet(dir); if (q.get('q')) { dirQ.value = q.get('q'); buildDir(dirQ.value); } }
     document.body.dataset.ready = '1';
-  });
+    [400, 1200, 2500].forEach(ms => setTimeout(() => {
+      let retried = false;
+      for (const b of B) {
+        const img = markerEls[b.id].querySelector('img');
+        if (img.getAttribute('src') && img.complete && !img.naturalWidth && +(img.dataset.retry || 0) < 3) {
+          img.dataset.retry = String(+(img.dataset.retry || 0) + 1);
+          const src = img.dataset.src;
+          img.removeAttribute('src'); img.setAttribute('src', src + '?r=' + img.dataset.retry);
+          retried = true;
+        }
+      }
+      if (retried) scheduleResolve();
+    }, ms));
+  }
+  init();
   let rT;
   window.addEventListener('resize', () => {
     clearTimeout(rT);
     rT = setTimeout(() => { if (activeRoute === 'all') goHome(false); else fitRoute(activeRoute, false); }, 150);
   });
-  window.__mapDebug = { markerBox: () => markerBox(ALL_ORDER), view, rects: () => B.map(b => { const r = markerEls[b.id].getBoundingClientRect(); return { id: b.id, l: r.left, t: r.top, r: r.right, b: r.bottom }; }) };
+  window.__mapDebug = { layout: () => JSON.parse(JSON.stringify(layoutPos)), walk: id => computeWalkOrder(id), view, lod: () => ({ detail: detailMode(), route: activeRoute }), resolveLabels };
 })();

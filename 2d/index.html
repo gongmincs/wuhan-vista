@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#F3F7F2">
-<title>武汉近代历史建筑 · 手绘漫游</title>
+<title>武汉近代历史建筑 · 80处全城手绘漫游地图</title>
 <link rel="stylesheet" href="./style.css">
 </head>
 <body>
@@ -17,7 +17,7 @@
         </span>
         <div class="brand-text">
           <h1>武汉近代历史建筑 <i>·</i> 手绘漫游</h1>
-          <p>HANKOU HISTORIC BUILDINGS · PICTORIAL MAP</p>
+          <p>WUHAN THREE TOWNS · 80 HISTORIC BUILDINGS</p>
         </div>
       </div>
       <a class="link-3d" href="../?block=bagong" title="查看 3D 巴公街区">
@@ -25,12 +25,7 @@
         <span>3D 巴公街区</span>
       </a>
     </div>
-    <nav class="routes" id="routes" aria-label="漫游路线">
-      <button class="pill active" data-route="all"><span class="dot dot-all"></span>全部 <em>(10)</em></button>
-      <button class="pill" data-route="bagong"><span class="dot" style="background:#C96D4B"></span>巴公·俄租界</button>
-      <button class="pill" data-route="bund"><span class="dot" style="background:#4A90B8"></span>沿江金融外滩</button>
-      <button class="pill" data-route="fengyun"><span class="dot" style="background:#5B9B6F"></span>近代风云</button>
-    </nav>
+    <nav class="routes" id="routes" aria-label="步行路线"></nav>
   </header>
 
   <main id="viewport" aria-label="手绘地图，可拖动和缩放">
@@ -40,9 +35,10 @@
       <div id="markers"></div>
     </div>
     <div id="route-caption" class="route-caption" hidden></div>
+    <div id="overview-legend" class="overview-legend"><b>全城 80 处</b><span>地标展开线稿 · 其余为编号点 · 放大或选路线查看全部</span></div>
     <button id="btn-dir" class="fab-pill" aria-haspopup="dialog">
       <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-      目录
+      目录 <em>(80)</em>
     </button>
     <div id="zoom-ctl" class="zoom-ctl">
       <button data-zoom="in" aria-label="放大">+</button>
@@ -70,12 +66,13 @@
     <button class="close" data-close aria-label="关闭">×</button>
     <div class="dir-head">
       <h2 id="dir-title">建筑目录</h2>
-      <p>三条漫游线 · 10 栋汉口近代建筑</p>
+      <p>7 条真实步行线 · 汉口 · 武昌 · 汉阳 80 处</p>
+      <label class="dir-search"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 16l4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><input id="dir-q" type="search" placeholder="搜索编号、建筑名或街道，如 29 / 巴公 / 洞庭街" autocomplete="off"></label>
     </div>
     <div class="dir-scroll" id="dir-scroll"></div>
   </section>
 </div>
-<script src="./geo.js"></script>
+<script src="./geo80.js"></script>
 <script src="./data.js"></script>
 <script src="./app.js"></script>
 </body>
