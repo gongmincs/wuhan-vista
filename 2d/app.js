@@ -425,9 +425,7 @@
   const CONTENT = { x0: -30000, x1: 42000, z0: -32000, z1: 34000 };
   function panLimit() {
     const H = homeRect();
-    // v8: at the overview scale the framing stays put (v6 behaviour); once zoomed in the pannable area is the union of the overview framing and the expanded outer area,
-    // so zoomed-in views can reach Wuchang / WHU / Hanyang edges; the overview itself stays put.
-    if (view.s <= homeView.s * 1.001) return { H, x0: H.x0, x1: H.x1, z0: H.z0, z1: H.z1 };
+    // v11.1: allow smooth panning right from initial overview zoom (same outer-Wuhan bounds as zoomed-in views)
     return {
       H,
       x0: Math.min(H.x0, CONTENT.x0), x1: Math.max(H.x1, CONTENT.x1),
