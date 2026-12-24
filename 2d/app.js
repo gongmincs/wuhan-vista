@@ -3,6 +3,8 @@
   'use strict';
   const GEO = window.GEO80, ROUTES = window.ROUTES, ROUTE_ORDER = window.ROUTE_ORDER, B = window.BUILDINGS;
   const LANDMARKS = new Set(window.OVERVIEW_LANDMARKS || ['01', '04', '12', '19', '29', '33', '41', '56', '70', '72', '78', '80']);
+  const ZONES = window.ZONES;
+  const zoneColor = b => (ZONES[b.zone] || {}).color || ROUTES[b.route].color;
   const byId = Object.fromEntries(B.map(b => [b.id, b]));
   const ALL_ORDER = B.map(b => b.id);
 
@@ -95,6 +97,20 @@
     S.push(wm(6500, 3900, 'SHA LAKE', '沙 湖', 260, 'rgba(255,255,255,0.80)', 0));
     S.push(wm(10400, 2600, 'EAST LAKE', '东 湖', 340, 'rgba(255,255,255,0.80)', 0));
 
+    // v4: subtle vintage zone watermarks (concessions SW -> NE along the Hankou bund; Wuchang clusters)
+    const zw = (x, z, zh, size, fill, rot) =>
+      '<g transform="translate(' + x + ' ' + z + ') rotate(' + rot + ')" text-anchor="middle" fill="' + fill + '" font-family="Noto Serif CJK SC, Songti SC, serif">' +
+      '<text y="0" font-size="' + size + '" letter-spacing="' + size * 0.3 + '" font-weight="700">' + zh + '</text></g>';
+    const HK_FILL = 'rgba(80,100,116,0.50)', WC_FILL = 'rgba(58,108,82,0.52)';
+    S.push(zw(2150, 1950, '英租界', 420, HK_FILL, -68));
+    S.push(zw(3250, -650, '俄租界', 420, HK_FILL, -68));
+    S.push(zw(3900, -2350, '法租界', 420, HK_FILL, -68));
+    S.push(zw(4400, -3650, '德租界', 420, HK_FILL, -68));
+    S.push(zw(5300, -6100, '日租界', 420, HK_FILL, -68));
+    S.push(zw(200, 11600, '首 义', 420, WC_FILL, 0));
+    S.push(zw(2700, 7250, '昙华林', 420, WC_FILL, 0));
+    S.push(zw(10300, 9700, '武 大', 420, WC_FILL, 0));
+
     // sailboats
     const boat = (x, z, s) => '<g transform="translate(' + x + ' ' + z + ') scale(' + s + ')" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" opacity="0.95">' +
       '<path d="M-22 8 Q0 22 24 8 L18 14 L-16 14 Z" fill="#FFFFFF" stroke="none"/>' +
@@ -136,7 +152,8 @@
       el.dataset.id = b.id;
       el.style.left = ((LP(b)[0] - WX0) * U) + 'px';
       el.style.top = ((LP(b)[1] - WZ0) * U) + 'px';
-      el.style.setProperty('--c', r.color);
+      el.style.setProperty('--c', zoneColor(b));
+      el.dataset.zone = b.zone;
       el.setAttribute('aria-label', b.id + ' ' + b.name);
       el.innerHTML = '<span class="inner">' +
         '<span class="art"><img data-src="' + b.img + '" alt="" draggable="false" decoding="async"><span class="badge">' + b.id + '</span></span>' +
@@ -181,25 +198,51 @@
     resolveTimer = setTimeout(() => { resolveTimer = null; resolveLabels(); }, 60);
   }
   function refreshLOD() {
-    const detail = detailMode();
-    document.body.classList.toggle('detail', detail);
-    document.body.classList.toggle('route-focus', activeRoute !== 'all');
+    const routeMode = activeRoute !== 'all';
+    document.body.classList.toggle('detail', activeRoute === 'all');
+    document.body.classList.toggle('route-focus', routeMode);
     document.body.dataset.route = activeRoute;
-    document.body.classList.toggle('overview', activeRoute === 'all' && !detail);
+    document.body.classList.remove('overview');
     for (const b of B) {
       const el = markerEls[b.id];
-      let show;
-      if (activeRoute !== 'all') show = b.route === activeRoute;
-      else if (detail) show = true;
-      else show = LANDMARKS.has(b.id);
-      if (forced.has(b.id)) show = true;
+      const offRoute = routeMode && b.route !== activeRoute && !forced.has(b.id);
+      // provisional: route stops as drawings, everything else as dots; 全部 mode is decided by the screen-space budget in resolveLabels
+      const show = routeMode && !offRoute;
       el.classList.toggle('as-art', show);
       el.classList.toggle('as-pin', !show);
-      el.classList.toggle('dim', activeRoute !== 'all' && b.route !== activeRoute && !forced.has(b.id));
+      el.classList.toggle('dim', offRoute);
       if (show) ensureImg(b.id);
     }
     const lg = document.getElementById('overview-legend');
-    lg.hidden = !(activeRoute === 'all' && !detail);
+    if (lg) lg.hidden = true;
+  }
+  // v4: priority = selected > forced (picked from directory) > overview landmarks > full-story > short card
+  function lodPriority(b) {
+    if (b.id === currentId) return 0;
+    if (forced.has(b.id)) return 1;
+    if (LANDMARKS.has(b.id)) return 2;
+    return b.full ? 3 : 4;
+  }
+  // v4: greedy screen-space budget. Walk buildings by priority; expand one to its drawing + label only if its
+  // footprint (at its true anchor) does not collide with an already expanded drawing. Others stay dots on their anchors.
+  function budgetExpand(cands, opts) {
+    const mobile = window.innerWidth <= 480;
+    const fw = mobile ? 76 : (isDesktop() ? 96 : 84);
+    const fh = mobile ? 72 : (isDesktop() ? 90 : 80);
+    const gap = 4;
+    const vr = viewport.getBoundingClientRect();
+    const order = cands.slice().sort((a, b) => lodPriority(a) - lodPriority(b) || a.id.localeCompare(b.id));
+    const placed = [];
+    const expanded = new Set();
+    for (const b of order) {
+      const [ax, ay] = anchorScreen(b);
+      if (ax < vr.left - 40 || ax > vr.right + 40 || ay < vr.top - 40 || ay > vr.bottom + 60) continue; // off-screen: stays a dot
+      const box = { l: ax - fw / 2 - gap, r: ax + fw / 2 + gap, t: ay - fh + 16 - gap, b: ay + 18 + gap };
+      const hit = placed.some(p => box.l < p.r && box.r > p.l && box.t < p.b && box.b > p.t);
+      if (hit && b.id !== currentId) continue;
+      placed.push(box); expanded.add(b.id);
+    }
+    return expanded;
   }
   // Full apply: transform + level-of-detail + collision/label layout (expensive; only when the view settles)
   function apply() {
@@ -419,6 +462,7 @@
   }
 
   function resolveLabels() {
+    if (activeRoute === 'all') { resolveAllMode(); return; }
     for (const b of B) {
       const el = markerEls[b.id];
       el.classList.remove('lbl-hide', 'lbl-above', 'pin-hide', 'moved');
@@ -703,8 +747,46 @@
       }
     }
     if (activeRoute === 'all' && !detailMode()) labelPass(); // re-place labels after landmark separation
+    // v4 route mode: final pass — separate route drawings whose pictures/badges still overlap after river clamping
+    if (activeRoute !== 'all') {
+      const artsR = items.filter(it => it.kind === 'art');
+      const picBox = it => {
+        const el = markerEls[it.id];
+        const bs = [el.querySelector('img').getBoundingClientRect(), el.querySelector('.badge').getBoundingClientRect()];
+        return { l: Math.min(...bs.map(r => r.left)), t: Math.min(...bs.map(r => r.top)), r: Math.max(...bs.map(r => r.right)), b: Math.max(...bs.map(r => r.bottom)) };
+      };
+      const mvR = (it, dx, dy) => {
+        it.ox += dx; it.oy += dy;
+        const inner = markerEls[it.id].querySelector('.inner');
+        inner.style.setProperty('--ox', (it.ox / view.s).toFixed(2) + 'px');
+        inner.style.setProperty('--oy', (it.oy / view.s).toFixed(2) + 'px');
+      };
+      for (let pass = 0; pass < 30; pass++) {
+        let moved = false;
+        for (let i = 0; i < artsR.length; i++) for (let j = i + 1; j < artsR.length; j++) {
+          const A = artsR[i], C = artsR[j];
+          const a = picBox(A), c = picBox(C);
+          const ox = Math.min(a.r, c.r) - Math.max(a.l, c.l) + 5;
+          const oy = Math.min(a.b, c.b) - Math.max(a.t, c.t) + 5;
+          if (ox <= 0 || oy <= 0) continue;
+          moved = true;
+          if (ox < oy) {
+            const dir = (a.l + a.r) <= (c.l + c.r) ? -1 : 1;
+            mvR(A, dir * ox / 2, 0); mvR(C, -dir * ox / 2, 0);
+          } else {
+            const dir = (a.t + a.b) <= (c.t + c.b) ? -1 : 1;
+            mvR(A, 0, dir * oy / 2); mvR(C, 0, -dir * oy / 2);
+          }
+        }
+        if (!moved) break;
+      }
+      for (const it of artsR) {
+        off[it.id] = [it.ox, it.oy];
+        markerEls[it.id].classList.toggle('moved', Math.hypot(it.ox, it.oy) > 7);
+      }
+    }
     if (activeRoute !== 'all') drawRoutePath(activeRoute);
-    drawLeaders(items);
+    clearLeaders();
     window.__items = items;
     window.__waterCheck = () => {
       const vr = viewport.getBoundingClientRect();
@@ -727,33 +809,64 @@
       return res.join(', ') || 'none';
     };
   }
-  function drawLeaders(items) {
-    let g = document.getElementById('leaders');
-    if (!g) {
-      g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-      g.id = 'leaders';
-      pathSvg.appendChild(g);
+  // v4: spiderweb leader lines removed entirely; drawings stay on their true street anchors
+  function clearLeaders() {
+    const g = document.getElementById('leaders');
+    if (g) g.remove();
+  }
+
+  // ================= v4: 全部 (80) mode — progressive screen-space LOD, no displacement =================
+  function resolveAllMode() {
+    for (const b of B) {
+      const el = markerEls[b.id];
+      el.classList.remove('lbl-hide', 'lbl-above', 'pin-hide', 'moved', 'dim');
+      const inner = el.querySelector('.inner');
+      inner.style.setProperty('--ox', '0px');
+      inner.style.setProperty('--oy', '0px');
+      off[b.id] = [0, 0];
     }
-    const parts = [];
-    const overviewNow = activeRoute === 'all' && !detailMode();
-    for (const it of items) {
-      if (overviewNow) continue; // overview stays clean: no leader lines
-      if (activeRoute !== 'all') continue; // route view: no dotted leader lines
-      if (it.fixed) continue;
-      if (Math.hypot(it.ox, it.oy) <= 26) continue;
-      const b = byId[it.id];
-      const col = ROUTES[b.route].color;
-      // end point: bottom-center of displaced art, or center of displaced pin
-      const ex = it.ax + it.ox, ey = it.ay + it.oy + (it.kind === 'pin' ? 0 : 0);
-      const vr0 = viewport.getBoundingClientRect();
-      const x1 = (it.ax - vr0.left - view.x) / view.s / U + WX0;
-      const y1 = (it.ay - vr0.top - view.y) / view.s / U + WZ0;
-      const x2 = (ex - vr0.left - view.x) / view.s / U + WX0;
-      const y2 = (ey - vr0.top - view.y) / view.s / U + WZ0;
-      parts.push('<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="' + col + '" stroke-width="1.2" stroke-dasharray="2 3" opacity="0.75" vector-effect="non-scaling-stroke"/>');
-      parts.push('<circle cx="' + x1 + '" cy="' + y1 + '" r="2.6" fill="' + col + '" stroke="#fff" stroke-width="1" vector-effect="non-scaling-stroke"/>');
+    const expanded = budgetExpand(B);
+    for (const b of B) {
+      const el = markerEls[b.id];
+      const show = expanded.has(b.id);
+      el.classList.toggle('as-art', show);
+      el.classList.toggle('as-pin', !show);
+      if (show) ensureImg(b.id);
     }
-    g.innerHTML = parts.join('');
+    if (activeRoute === 'all') { pathSvg.innerHTML = ''; }
+    clearLeaders();
+    // labels: keep below by default; flip above if colliding with another drawing / label; hide if both collide
+    const arts = B.filter(b => expanded.has(b.id));
+    const bodyBox = b => {
+      const el = markerEls[b.id];
+      const bs = [el.querySelector('img').getBoundingClientRect(), el.querySelector('.badge').getBoundingClientRect()].filter(r => r.width);
+      if (!bs.length) return null;
+      return { l: Math.min(...bs.map(r => r.left)), t: Math.min(...bs.map(r => r.top)), r: Math.max(...bs.map(r => r.right)), b: Math.max(...bs.map(r => r.bottom)) };
+    };
+    const bodies = arts.map(bodyBox).filter(Boolean);
+    const hit = (a, c, pad) => a.l < c.r + pad && a.r > c.l - pad && a.t < c.b + pad && a.b > c.t - pad;
+    const order = arts.slice().sort((a, b) => lodPriority(a) - lodPriority(b) || a.id.localeCompare(b.id));
+    const placed = [];
+    for (const b of order) {
+      const el = markerEls[b.id];
+      const lab = el.querySelector('.label');
+      const check = () => {
+        const r = lab.getBoundingClientRect();
+        if (!r.width) return false;
+        const box = { l: r.left, t: r.top, r: r.right, b: r.bottom };
+        for (const o of arts) { if (o.id === b.id) continue; const ob = bodyBox(o); if (ob && hit(box, ob, 1)) return true; }
+        for (const p of placed) if (hit(box, p, 1)) return true;
+        placed.push(box);
+        return false;
+      };
+      el.classList.remove('lbl-hide', 'lbl-above');
+      if (check()) {
+        el.classList.add('lbl-above');
+        if (check()) { el.classList.remove('lbl-above'); el.classList.add('lbl-hide'); }
+      }
+    }
+    void bodies;
+    window.__expanded = [...expanded];
   }
 
   // Spread the buildings of the current view apart in map space (elastic schematic layout)
@@ -1090,10 +1203,10 @@
   }
   function renderCard(id) {
     const b = byId[id], r = ROUTES[b.route];
-    card.style.setProperty('--c', r.color);
+    card.style.setProperty('--c', zoneColor(b));
     cardScroll.innerHTML =
       '<div class="banner"><span class="banner-no">' + b.id + '</span><img src="' + b.img + '" alt="' + esc(b.name) + ' 钢笔线稿"></div>' +
-      '<div class="tags"><span class="route-tag">' + esc(r.short) + ' · 第 ' + (r.order.indexOf(id) + 1) + ' 站</span><span class="level-tag">' + esc(b.level) + '</span></div>' +
+      '<div class="tags"><span class="zone-tag" style="--z:' + zoneColor(b) + '"><i></i>' + esc((ZONES[b.zone] || {}).name || '') + '</span><span class="route-tag">' + esc(r.short) + ' · 第 ' + (r.order.indexOf(id) + 1) + ' 站</span><span class="level-tag">' + esc(b.level) + '</span></div>' +
       '<h2 id="card-title"><span class="no">' + b.id + '</span>' + esc(b.name) + '</h2>' +
       '<p class="en">' + esc(b.district) + '</p>' +
       '<div class="chips">' +
@@ -1225,6 +1338,23 @@
     setTimeout(() => openCard(b.id), 120);
   });
 
+  // ================= v4: zone legend =================
+  (function buildLegend() {
+    document.querySelectorAll('#zone-legend .zl-i').forEach(el => {
+      const z = ZONES[el.dataset.zone];
+      if (z) el.style.setProperty('--z', z.color);
+    });
+    const panel = document.getElementById('zone-legend');
+    const tg = document.getElementById('zl-toggle');
+    tg.addEventListener('click', ev => {
+      ev.stopPropagation();
+      const collapsed = panel.classList.toggle('collapsed');
+      tg.setAttribute('aria-expanded', String(!collapsed));
+      tg.textContent = collapsed ? '图例' : '收起';
+    });
+    panel.addEventListener('pointerdown', ev => ev.stopPropagation());
+  })();
+
   // ================= init =================
   drawBase();
   buildPills();
@@ -1261,5 +1391,5 @@
     clearTimeout(rT);
     rT = setTimeout(() => { if (activeRoute === 'all') goHome(false); else fitRoute(activeRoute, false); }, 150);
   });
-  window.__mapDebug = { layout: () => JSON.parse(JSON.stringify(layoutPos)), walk: id => computeWalkOrder(id), view, lod: () => ({ detail: detailMode(), route: activeRoute }), resolveLabels };
+  window.__mapDebug = { layout: () => JSON.parse(JSON.stringify(layoutPos)), walk: id => computeWalkOrder(id), view, lod: () => ({ detail: detailMode(), route: activeRoute }), expanded: () => window.__expanded, resolveLabels, apply, U, WX0, WZ0 };
 })();

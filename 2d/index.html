@@ -35,7 +35,13 @@
       <div id="markers"></div>
     </div>
     <div id="route-caption" class="route-caption" hidden></div>
-    <div id="overview-legend" class="overview-legend"><b>全城 80 处</b><span>地标展开线稿 · 其余为编号点 · 放大或选路线查看全部</span></div>
+        <div id="zone-legend" class="zone-legend" aria-label="分区图例">
+      <div class="zl-head"><b>分区图例</b><button id="zl-toggle" class="zl-toggle" aria-expanded="true" aria-label="收起图例">收起</button></div>
+      <div class="zl-body">
+        <div class="zl-row"><span class="zl-k">汉口</span><span class="zl-i" data-zone="uk"><i></i>英</span><span class="zl-sep">·</span><span class="zl-i" data-zone="ru"><i></i>俄</span><span class="zl-sep">·</span><span class="zl-i" data-zone="fr"><i></i>法</span><span class="zl-sep">·</span><span class="zl-i" data-zone="de"><i></i>德</span><span class="zl-sep">·</span><span class="zl-i" data-zone="jp"><i></i>日</span><span class="zl-sep">·</span><span class="zl-i" data-zone="hk"><i></i>华界</span></div>
+        <div class="zl-row"><span class="zl-k">武昌/汉阳</span><span class="zl-i" data-zone="wc_shouyi"><i></i>首义</span><span class="zl-sep">·</span><span class="zl-i" data-zone="wc_tanhualin"><i></i>昙华林</span><span class="zl-sep">·</span><span class="zl-i" data-zone="wc_whu"><i></i>武大</span><span class="zl-sep">·</span><span class="zl-i" data-zone="hy"><i></i>汉阳</span></div>
+      </div>
+    </div>
     <button id="btn-dir" class="fab-pill" aria-haspopup="dialog">
       <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
       目录 <em>(80)</em>

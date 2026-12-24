@@ -161,9 +161,22 @@ window.ROUTES = {
 window.ROUTE_ORDER = ["r1", "r2", "r3", "r4", "r5", "r6", "r7"];
 window.LANDMARKS = ["01", "04", "08", "12", "15", "19", "26", "29", "33", "40", "41", "43", "55", "56", "62", "70", "72", "78", "79", "80"];
 window.OVERVIEW_LANDMARKS = ["01", "04", "12", "19", "29", "33", "41", "56", "70", "72", "78", "80"];
+window.ZONES = {
+ "uk": { "name": "英租界", "color": "#2B5B84" },
+ "ru": { "name": "俄租界", "color": "#B84A39" },
+ "fr": { "name": "法租界", "color": "#C88A2E" },
+ "de": { "name": "德租界", "color": "#2B7A78" },
+ "jp": { "name": "日租界", "color": "#7B507A" },
+ "hk": { "name": "汉口华界", "color": "#6E6A63" },
+ "wc_shouyi": { "name": "武昌·首义", "color": "#2F6F4E" },
+ "wc_tanhualin": { "name": "武昌·昙华林", "color": "#4F8A6B" },
+ "wc_whu": { "name": "武昌·武大", "color": "#2E8B84" },
+ "hy": { "name": "汉阳", "color": "#9E6E47" }
+};
 window.BUILDINGS = [
  {
   "id": "01",
+  "zone": "uk",
   "route": "r1",
   "name": "江汉关大楼",
   "short": "江汉关大楼",
@@ -183,6 +196,7 @@ window.BUILDINGS = [
  },
  {
   "id": "02",
+  "zone": "uk",
   "route": "r1",
   "name": "汉口日清洋行大楼",
   "short": "日清洋行大楼",
@@ -202,6 +216,7 @@ window.BUILDINGS = [
  },
  {
   "id": "03",
+  "zone": "uk",
   "route": "r1",
   "name": "汉口花旗银行大楼",
   "short": "花旗银行大楼",
@@ -221,6 +236,7 @@ window.BUILDINGS = [
  },
  {
   "id": "04",
+  "zone": "uk",
   "route": "r1",
   "name": "汉口汇丰银行旧址",
   "short": "汇丰银行旧址",
@@ -240,6 +256,7 @@ window.BUILDINGS = [
  },
  {
   "id": "05",
+  "zone": "uk",
   "route": "r1",
   "name": "横滨正金银行旧址",
   "short": "横滨正金银行旧址",
@@ -259,6 +276,7 @@ window.BUILDINGS = [
  },
  {
   "id": "06",
+  "zone": "uk",
   "route": "r1",
   "name": "亚细亚火油公司汉口分公司旧址",
   "short": "亚细亚火油公司旧址",
@@ -278,6 +296,7 @@ window.BUILDINGS = [
  },
  {
   "id": "07",
+  "zone": "ru",
   "route": "r1",
   "name": "汉口新泰大楼",
   "short": "新泰大楼",
@@ -297,6 +316,7 @@ window.BUILDINGS = [
  },
  {
   "id": "08",
+  "zone": "ru",
   "route": "r1",
   "name": "汉口华俄道胜银行旧址（宋庆龄汉口旧居）",
   "short": "华俄道胜银行旧址",
@@ -316,6 +336,7 @@ window.BUILDINGS = [
  },
  {
   "id": "09",
+  "zone": "fr",
   "route": "r1",
   "name": "汉口美国领事馆旧址",
   "short": "美国领事馆旧址",
@@ -335,6 +356,7 @@ window.BUILDINGS = [
  },
  {
   "id": "10",
+  "zone": "fr",
   "route": "r1",
   "name": "东方汇理银行汉口支行旧址",
   "short": "东方汇理银行汉口支行旧址",
@@ -354,6 +376,7 @@ window.BUILDINGS = [
  },
  {
   "id": "11",
+  "zone": "fr",
   "route": "r1",
   "name": "立兴洋行相关建筑（办公室与仓库）",
   "short": "立兴洋行旧址",
@@ -373,6 +396,7 @@ window.BUILDINGS = [
  },
  {
   "id": "12",
+  "zone": "de",
   "route": "r1",
   "name": "汉口德国领事馆旧址",
   "short": "德国领事馆旧址",
@@ -392,6 +416,7 @@ window.BUILDINGS = [
  },
  {
   "id": "13",
+  "zone": "de",
   "route": "r1",
   "name": "汉口美最时洋行大楼",
   "short": "美最时洋行大楼",
@@ -411,6 +436,7 @@ window.BUILDINGS = [
  },
  {
   "id": "14",
+  "zone": "de",
   "route": "r1",
   "name": "汉口国民政府外交部旧址",
   "short": "国民政府外交部旧址",
@@ -430,6 +456,7 @@ window.BUILDINGS = [
  },
  {
   "id": "15",
+  "zone": "fr",
   "route": "r1",
   "name": "武汉防汛纪念碑",
   "short": "防汛纪念碑",
@@ -449,6 +476,7 @@ window.BUILDINGS = [
  },
  {
   "id": "16",
+  "zone": "uk",
   "route": "r2",
   "name": "中国实业银行大楼旧址",
   "short": "中国实业银行大楼旧址",
@@ -468,6 +496,7 @@ window.BUILDINGS = [
  },
  {
   "id": "17",
+  "zone": "uk",
   "route": "r2",
   "name": "上海银行汉口分行旧址",
   "short": "上海银行汉口分行旧址",
@@ -487,6 +516,7 @@ window.BUILDINGS = [
  },
  {
   "id": "18",
+  "zone": "uk",
   "route": "r2",
   "name": "中国银行汉口分行旧址",
   "short": "中国银行汉口分行旧址",
@@ -506,6 +536,7 @@ window.BUILDINGS = [
  },
  {
   "id": "19",
+  "zone": "hk",
   "route": "r2",
   "name": "武汉国民政府旧址（汉口南洋大楼）",
   "short": "南洋大楼",
@@ -525,6 +556,7 @@ window.BUILDINGS = [
  },
  {
   "id": "20",
+  "zone": "hk",
   "route": "r2",
   "name": "汉口华商总会旧址",
   "short": "华商总会旧址",
@@ -544,6 +576,7 @@ window.BUILDINGS = [
  },
  {
   "id": "21",
+  "zone": "uk",
   "route": "r2",
   "name": "汉口盐业银行大楼",
   "short": "盐业银行大楼",
@@ -563,6 +596,7 @@ window.BUILDINGS = [
  },
  {
   "id": "22",
+  "zone": "uk",
   "route": "r2",
   "name": "汉口西门子洋行旧址",
   "short": "西门子洋行旧址",
@@ -582,6 +616,7 @@ window.BUILDINGS = [
  },
  {
   "id": "23",
+  "zone": "uk",
   "route": "r2",
   "name": "汉口商业银行大楼",
   "short": "商业银行大楼",
@@ -601,6 +636,7 @@ window.BUILDINGS = [
  },
  {
   "id": "24",
+  "zone": "fr",
   "route": "r2",
   "name": "向警予故居",
   "short": "向警予故居",
@@ -620,6 +656,7 @@ window.BUILDINGS = [
  },
  {
   "id": "25",
+  "zone": "hk",
   "route": "r2",
   "name": "刘少奇在武汉的旧居",
   "short": "刘少奇在武汉的旧居",
@@ -639,6 +676,7 @@ window.BUILDINGS = [
  },
  {
   "id": "26",
+  "zone": "hk",
   "route": "r2",
   "name": "汉口中华全国总工会旧址",
   "short": "中华全国总工会旧址",
@@ -658,6 +696,7 @@ window.BUILDINGS = [
  },
  {
   "id": "27",
+  "zone": "ru",
   "route": "r3",
   "name": "源泰洋行旧址（原俄国巡捕房）",
   "short": "源泰洋行旧址（原俄国巡捕房）",
@@ -677,6 +716,7 @@ window.BUILDINGS = [
  },
  {
   "id": "28",
+  "zone": "ru",
   "route": "r3",
   "name": "汉口美国海军青年会旧址",
   "short": "美国海军青年会旧址",
@@ -696,6 +736,7 @@ window.BUILDINGS = [
  },
  {
   "id": "29",
+  "zone": "ru",
   "route": "r3",
   "name": "巴公房子",
   "short": "巴公房子",
@@ -715,6 +756,7 @@ window.BUILDINGS = [
  },
  {
   "id": "30",
+  "zone": "ru",
   "route": "r3",
   "name": "俄商新泰茶厂水塔",
   "short": "俄商新泰茶厂水塔",
@@ -734,6 +776,7 @@ window.BUILDINGS = [
  },
  {
   "id": "31",
+  "zone": "ru",
   "route": "r3",
   "name": "湖北共进会旧址",
   "short": "湖北共进会旧址",
@@ -753,6 +796,7 @@ window.BUILDINGS = [
  },
  {
   "id": "32",
+  "zone": "ru",
   "route": "r3",
   "name": "顺丰茶栈旧址",
   "short": "顺丰茶栈旧址",
@@ -772,6 +816,7 @@ window.BUILDINGS = [
  },
  {
   "id": "33",
+  "zone": "ru",
   "route": "r3",
   "name": "詹天佑故居",
   "short": "詹天佑故居",
@@ -791,6 +836,7 @@ window.BUILDINGS = [
  },
  {
   "id": "34",
+  "zone": "fr",
   "route": "r3",
   "name": "汉口赞育药房",
   "short": "赞育药房",
@@ -810,6 +856,7 @@ window.BUILDINGS = [
  },
  {
   "id": "35",
+  "zone": "uk",
   "route": "r3",
   "name": "汉口麦加利银行大楼",
   "short": "麦加利银行大楼",
@@ -829,6 +876,7 @@ window.BUILDINGS = [
  },
  {
   "id": "36",
+  "zone": "uk",
   "route": "r3",
   "name": "保安洋行旧址",
   "short": "保安洋行旧址",
@@ -848,6 +896,7 @@ window.BUILDINGS = [
  },
  {
   "id": "37",
+  "zone": "uk",
   "route": "r3",
   "name": "平和打包厂旧址",
   "short": "平和打包厂旧址",
@@ -867,6 +916,7 @@ window.BUILDINGS = [
  },
  {
   "id": "38",
+  "zone": "uk",
   "route": "r3",
   "name": "汉口英商电灯公司旧址",
   "short": "英商电灯公司旧址",
@@ -886,6 +936,7 @@ window.BUILDINGS = [
  },
  {
   "id": "39",
+  "zone": "uk",
   "route": "r3",
   "name": "汉口电话局旧址",
   "short": "电话局旧址",
@@ -905,6 +956,7 @@ window.BUILDINGS = [
  },
  {
   "id": "40",
+  "zone": "uk",
   "route": "r3",
   "name": "景明大楼",
   "short": "景明大楼",
@@ -924,6 +976,7 @@ window.BUILDINGS = [
  },
  {
   "id": "41",
+  "zone": "uk",
   "route": "r3",
   "name": "汉口东正教堂",
   "short": "东正教堂",
@@ -943,6 +996,7 @@ window.BUILDINGS = [
  },
  {
   "id": "42",
+  "zone": "uk",
   "route": "r3",
   "name": "史沫特莱旧居（鲁兹故居）",
   "short": "史沫特莱旧居",
@@ -962,6 +1016,7 @@ window.BUILDINGS = [
  },
  {
   "id": "43",
+  "zone": "ru",
   "route": "r3",
   "name": "八七会议会址",
   "short": "八七会议会址",
@@ -981,6 +1036,7 @@ window.BUILDINGS = [
  },
  {
   "id": "44",
+  "zone": "ru",
   "route": "r3",
   "name": "汉口上海路天主堂",
   "short": "上海路天主堂",
@@ -1000,6 +1056,7 @@ window.BUILDINGS = [
  },
  {
   "id": "45",
+  "zone": "ru",
   "route": "r3",
   "name": "中共中央长江局机关旧址",
   "short": "长江局机关旧址",
@@ -1019,6 +1076,7 @@ window.BUILDINGS = [
  },
  {
   "id": "46",
+  "zone": "ru",
   "route": "r3",
   "name": "珞珈山街住宅区",
   "short": "珞珈山街住宅区",
@@ -1038,6 +1096,7 @@ window.BUILDINGS = [
  },
  {
   "id": "47",
+  "zone": "uk",
   "route": "r4",
   "name": "汉口交通银行旧址",
   "short": "交通银行旧址",
@@ -1057,6 +1116,7 @@ window.BUILDINGS = [
  },
  {
   "id": "48",
+  "zone": "uk",
   "route": "r4",
   "name": "英文楚报馆旧址",
   "short": "英文楚报馆旧址",
@@ -1076,6 +1136,7 @@ window.BUILDINGS = [
  },
  {
   "id": "49",
+  "zone": "uk",
   "route": "r4",
   "name": "中共中央领导人汉口住地旧址",
   "short": "中央领导人住地旧址",
@@ -1095,6 +1156,7 @@ window.BUILDINGS = [
  },
  {
   "id": "50",
+  "zone": "ru",
   "route": "r4",
   "name": "唐生智公馆旧址",
   "short": "唐生智公馆",
@@ -1114,6 +1176,7 @@ window.BUILDINGS = [
  },
  {
   "id": "51",
+  "zone": "ru",
   "route": "r4",
   "name": "武汉中共中央机关旧址",
   "short": "中共中央机关旧址",
@@ -1133,6 +1196,7 @@ window.BUILDINGS = [
  },
  {
   "id": "52",
+  "zone": "fr",
   "route": "r4",
   "name": "汉口平汉铁路局旧址",
   "short": "平汉铁路局旧址",
@@ -1152,6 +1216,7 @@ window.BUILDINGS = [
  },
  {
   "id": "53",
+  "zone": "fr",
   "route": "r4",
   "name": "德明饭店",
   "short": "德明饭店",
@@ -1171,6 +1236,7 @@ window.BUILDINGS = [
  },
  {
   "id": "54",
+  "zone": "jp",
   "route": "r4",
   "name": "汉口新四军军部旧址",
   "short": "新四军军部旧址",
@@ -1190,6 +1256,7 @@ window.BUILDINGS = [
  },
  {
   "id": "55",
+  "zone": "jp",
   "route": "r4",
   "name": "八路军武汉办事处旧址",
   "short": "八路军武汉办事处",
@@ -1209,6 +1276,7 @@ window.BUILDINGS = [
  },
  {
   "id": "56",
+  "zone": "hk",
   "route": "r4",
   "name": "大智门火车站候车厅",
   "short": "大智门火车站候车厅",
@@ -1228,6 +1296,7 @@ window.BUILDINGS = [
  },
  {
   "id": "57",
+  "zone": "hk",
   "route": "r4",
   "name": "汉口中共中央宣传部旧址",
   "short": "中共中央宣传部旧址",
@@ -1247,6 +1316,7 @@ window.BUILDINGS = [
  },
  {
   "id": "58",
+  "zone": "hk",
   "route": "r4",
   "name": "武汉卫戍司令部军法处旧址",
   "short": "卫戍司令部军法处旧址",
@@ -1266,6 +1336,7 @@ window.BUILDINGS = [
  },
  {
   "id": "59",
+  "zone": "hk",
   "route": "r4",
   "name": "汉口《民国日报》社旧址",
   "short": "《民国日报》社旧址",
@@ -1285,6 +1356,7 @@ window.BUILDINGS = [
  },
  {
   "id": "60",
+  "zone": "fr",
   "route": "r4",
   "name": "汉口英商和利冰厂旧址",
   "short": "英商和利冰厂旧址",
@@ -1304,6 +1376,7 @@ window.BUILDINGS = [
  },
  {
   "id": "61",
+  "zone": "hk",
   "route": "r5",
   "name": "林祥谦烈士就义处和林祥谦塑像",
   "short": "林祥谦烈士就义处",
@@ -1323,6 +1396,7 @@ window.BUILDINGS = [
  },
  {
   "id": "62",
+  "zone": "hk",
   "route": "r5",
   "name": "京汉铁路总工会旧址",
   "short": "京汉铁路总工会旧址",
@@ -1342,6 +1416,7 @@ window.BUILDINGS = [
  },
  {
   "id": "63",
+  "zone": "hk",
   "route": "r5",
   "name": "二七烈士纪念碑",
   "short": "二七烈士纪念碑",
@@ -1361,6 +1436,7 @@ window.BUILDINGS = [
  },
  {
   "id": "64",
+  "zone": "hk",
   "route": "r5",
   "name": "辛亥首义烈士公墓（两处之一·江岸）",
   "short": "辛亥首义烈士公墓",
@@ -1380,6 +1456,7 @@ window.BUILDINGS = [
  },
  {
   "id": "65",
+  "zone": "hk",
   "route": "r5",
   "name": "西商赛马场俱乐部旧址",
   "short": "西商赛马场俱乐部旧址",
@@ -1399,6 +1476,7 @@ window.BUILDINGS = [
  },
  {
   "id": "66",
+  "zone": "hk",
   "route": "r5",
   "name": "苏联空军志愿队烈士墓",
   "short": "苏联空军志愿队烈士墓",
@@ -1418,6 +1496,7 @@ window.BUILDINGS = [
  },
  {
   "id": "67",
+  "zone": "hk",
   "route": "r5",
   "name": "国共汉口会议旧址（杨森公馆）",
   "short": "杨森公馆",
@@ -1437,6 +1516,7 @@ window.BUILDINGS = [
  },
  {
   "id": "68",
+  "zone": "hk",
   "route": "r5",
   "name": "中南局招待所旧址",
   "short": "中南局招待所旧址",
@@ -1456,6 +1536,7 @@ window.BUILDINGS = [
  },
  {
   "id": "69",
+  "zone": "hk",
   "route": "r5",
   "name": "武汉剧院",
   "short": "武汉剧院",
@@ -1475,6 +1556,7 @@ window.BUILDINGS = [
  },
  {
   "id": "70",
+  "zone": "hk",
   "route": "r5",
   "name": "古德寺",
   "short": "古德寺",
@@ -1494,6 +1576,7 @@ window.BUILDINGS = [
  },
  {
   "id": "71",
+  "zone": "hk",
   "route": "r5",
   "name": "汉口碉堡群",
   "short": "碉堡群",
@@ -1513,6 +1596,7 @@ window.BUILDINGS = [
  },
  {
   "id": "72",
+  "zone": "wc_shouyi",
   "route": "r6",
   "name": "武昌起义军政府旧址",
   "short": "武昌起义军政府旧址",
@@ -1532,6 +1616,7 @@ window.BUILDINGS = [
  },
  {
   "id": "73",
+  "zone": "wc_tanhualin",
   "route": "r6",
   "name": "国民政府军事委员会政治部第三厅旧址",
   "short": "三厅旧址",
@@ -1551,6 +1636,7 @@ window.BUILDINGS = [
  },
  {
   "id": "74",
+  "zone": "wc_tanhualin",
   "route": "r6",
   "name": "文华大学旧址",
   "short": "文华大学旧址",
@@ -1570,6 +1656,7 @@ window.BUILDINGS = [
  },
  {
   "id": "75",
+  "zone": "wc_tanhualin",
   "route": "r6",
   "name": "翟雅各健身所旧址",
   "short": "翟雅各健身所旧址",
@@ -1589,6 +1676,7 @@ window.BUILDINGS = [
  },
  {
   "id": "76",
+  "zone": "wc_tanhualin",
   "route": "r6",
   "name": "基督教崇真堂",
   "short": "基督教崇真堂",
@@ -1608,6 +1696,7 @@ window.BUILDINGS = [
  },
  {
   "id": "77",
+  "zone": "wc_tanhualin",
   "route": "r6",
   "name": "瑞典教区旧址等昙华林教会节点",
   "short": "瑞典教区旧址",
@@ -1627,6 +1716,7 @@ window.BUILDINGS = [
  },
  {
   "id": "78",
+  "zone": "wc_whu",
   "route": "r6",
   "name": "武汉大学早期建筑（群）",
   "short": "武大早期建筑群",
@@ -1646,6 +1736,7 @@ window.BUILDINGS = [
  },
  {
   "id": "79",
+  "zone": "hy",
   "route": "r7",
   "name": "汉阳铁厂矿砂码头旧址",
   "short": "汉阳铁厂矿砂码头旧址",
@@ -1665,6 +1756,7 @@ window.BUILDINGS = [
  },
  {
   "id": "80",
+  "zone": "hy",
   "route": "r7",
   "name": "汉阳天主教堂",
   "short": "汉阳天主教堂",

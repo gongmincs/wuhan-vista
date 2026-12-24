@@ -412,3 +412,65 @@ body.overview .marker.as-art .label { font-size: 11.5px; }
 @media (min-width: 900px) {
   body.overview .marker.landmark .art { width: 76px; }
 }
+
+/* ================= v4: progressive LOD dots + historical zone colors ================= */
+.marker.as-pin .pin {
+  min-width: 10px; width: 10px; height: 10px; padding: 0;
+  font-size: 0; color: transparent;
+  background: var(--c); border: 1.5px solid #fff;
+  box-shadow: 0 0 0 0.5px rgba(30,34,38,0.12);
+}
+.marker.as-pin::after {
+  content: ''; position: absolute; left: 50%; top: 0; width: 26px; height: 26px;
+  transform: translate(-50%, -50%) scale(var(--inv, 1));
+}
+.marker.dim { opacity: 0.42; filter: none; }
+.marker.dim .pin { min-width: 8px; width: 8px; height: 8px; border-width: 1.2px; }
+.marker .badge { background: var(--c); }
+@media (min-width: 900px) {
+  .marker.as-pin .pin { min-width: 12px; width: 12px; height: 12px; }
+}
+
+/* zone badge in story card */
+.zone-tag {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 12px; font-weight: 700; letter-spacing: 0.06em; color: #fff;
+  background: var(--z, #6E6A63); padding: 3px 10px 3px 8px; border-radius: 999px;
+  font-family: var(--serif);
+}
+.zone-tag i { width: 7px; height: 7px; border-radius: 50%; background: #fff; opacity: 0.9; display: inline-block; }
+.card h2 .no, .banner .banner-no { background: var(--c); }
+
+/* on-map zone legend: compact 2-row strip above the bottom controls */
+.zone-legend {
+  position: absolute; left: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 74px);
+  z-index: 12;
+  background: rgba(255,255,255,0.94); border: 1px solid rgba(30,34,38,0.10);
+  border-radius: 12px; padding: 5px 9px 6px;
+  box-shadow: 0 4px 14px rgba(40,60,50,0.10);
+  font-size: 10.5px; color: #3B4540; white-space: nowrap;
+  max-width: calc(100% - 76px); overflow-x: auto;
+}
+.zone-legend .zl-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.zone-legend .zl-head b { font-family: var(--serif); font-size: 11px; letter-spacing: 0.12em; color: #2B3330; }
+.zl-toggle {
+  border: 0; background: transparent; color: #8A948D; font-size: 10.5px; padding: 0 2px; cursor: pointer;
+}
+.zone-legend .zl-row { display: flex; align-items: center; gap: 4px; margin-top: 2px; line-height: 1.3; }
+.zone-legend .zl-k { color: #8A948D; font-size: 10px; margin-right: 2px; letter-spacing: 0.02em; }
+.zone-legend .zl-i { display: inline-flex; align-items: center; gap: 3px; font-weight: 600; }
+.zone-legend .zl-i i { width: 9px; height: 9px; border-radius: 50%; background: var(--z); border: 1.2px solid #fff; box-shadow: 0 0 0 0.5px rgba(30,34,38,0.18); display: inline-block; }
+.zone-legend .zl-sep { color: #B5BCB6; }
+.zone-legend.collapsed { padding: 6px 12px; border-radius: 999px; left: 14px; transform: none; }
+.zone-legend.collapsed .zl-body, .zone-legend.collapsed .zl-head b { display: none; }
+.zone-legend.collapsed .zl-toggle { font-size: 13px; font-weight: 600; color: #3D4742; }
+.hint { display: none; }
+@media (max-width: 360px) {
+  .zone-legend { font-size: 10px; padding: 4px 7px 5px; }
+  .zone-legend .zl-row { gap: 3px; }
+}
+@media (min-width: 900px) {
+  .zone-legend { left: 50%; transform: translateX(-50%); font-size: 12.5px; padding: 7px 14px 8px; bottom: 26px; max-width: none; }
+  .zone-legend .zl-i i { width: 11px; height: 11px; }
+  .hint { display: block; bottom: 96px; }
+}
