@@ -1,4 +1,4 @@
-/* 武汉近代历史建筑 · 91处全城手绘漫游地图 */
+/* 武汉近代历史建筑 · 92处全城手绘漫游地图 */
 (function () {
   'use strict';
   const GEO = window.GEO80, ROUTES = window.ROUTES, ROUTE_ORDER = window.ROUTE_ORDER, B = window.BUILDINGS;
@@ -98,8 +98,7 @@
     S.push(wm(-5600, 9000, 'HANYANG', '汉 阳', 1200, 'rgba(150,132,104,0.50)', 0));
     S.push(wm(4900, 900, 'THE YANGTZE RIVER', '长　江', 380, 'rgba(255,255,255,0.78)', 64));
     S.push(wm(-3600, 4550, 'HAN RIVER', '汉 江', 300, 'rgba(255,255,255,0.78)', 4));
-    S.push(wm(6500, 3900, 'SHA LAKE', '沙 湖', 260, 'rgba(255,255,255,0.80)', 0));
-    S.push(wm(10400, 2600, 'EAST LAKE', '东 湖', 340, 'rgba(255,255,255,0.80)', 0));
+    // v10: old faint 沙湖 / 东湖 watermarks replaced by clearer labels placed inside the lakes (below)
 
     // v4: subtle vintage zone watermarks (concessions SW -> NE along the Hankou bund; Wuchang clusters)
     const zw = (x, z, zh, size, fill, rot) =>
@@ -127,6 +126,130 @@
     S.push(boat(10100, 900, 6));
     S.push(boat(9300, 4200, 5));
     S.push(boat(-2600, 4300, 5));
+
+    // ================= v10: bridges, cross-river tunnels, lake & hill labels (base layer) =================
+    // Geometry from OpenStreetMap ways, projected with the same proj+warp pipeline as the buildings.
+    {
+      const CROSS = {
+        bridge1: [[920, 9414], [-94, 9321], [-603, 9176], [-2352, 8487], [-3730, 7795]],
+        bridge2: [[4832, -7077], [5771, -6353], [6613, -5611], [7322, -4909], [8162, -3968], [8831, -3097]],
+        yingwuzhou: [[-5853, 9450], [-4484, 9792], [-3896, 10090], [-774, 11508], [-334, 11607], [144, 11590]],
+        erqi: [[6937, -9937], [9975, -7215], [10432, -6688]],
+        jianghan: [[-6548, 5947], [-6671, 5136]],
+        qingchuan: [[-4005, 5090], [-4010, 5522], [-3906, 5735], [-2879, 6614], [-2784, 6726], [-2751, 6855], [-2877, 7279]],
+        tunnel1: [[-613, -1102], [-603, -874], [-503, -566], [289, 296], [1223, 1092], [1640, 1312], [5349, 2801], [5919, 3057], [6033, 3131], [6537, 3812]],
+        tunnelRail: [[237, -5802], [2341, -4820], [4062, -3893], [7091, -2854], [7425, -2688], [7590, -2561], [8447, -1443], [9090, -472], [9492, 195]]
+      };
+      const NS = ' vector-effect="non-scaling-stroke"';
+      const line = (P, stroke, w, extra) => '<polyline class="xing" points="' + pts(P) + '" fill="none" stroke="' + stroke + '" stroke-width="' + w + '" stroke-linecap="round" stroke-linejoin="round"' + NS + (extra || '') + '/>';
+      // resample a polyline every `step` map units, returning points with unit tangent + normal
+      const resample = (P, step) => {
+        const out = []; let acc = 0;
+        for (let i = 1; i < P.length; i++) {
+          const [x1, z1] = P[i - 1], [x2, z2] = P[i];
+          const L = Math.hypot(x2 - x1, z2 - z1); if (!L) continue;
+          const tx = (x2 - x1) / L, tz = (z2 - z1) / L;
+          for (let d = acc; d < L; d += step) out.push({ x: x1 + tx * d, z: z1 + tz * d, tx, tz, nx: -tz, nz: tx });
+          acc = (acc - L) % step; if (acc < 0) acc += step;
+        }
+        return out;
+      };
+      const total = P => { let L = 0; for (let i = 1; i < P.length; i++) L += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); return L; };
+      const at = (P, f) => { const T = total(P) * f; let acc = 0; for (let i = 1; i < P.length; i++) { const L = Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); if (acc + L >= T) { const t = (T - acc) / L; return [P[i - 1][0] + (P[i][0] - P[i - 1][0]) * t, P[i - 1][1] + (P[i][1] - P[i - 1][1]) * t, (P[i][0] - P[i - 1][0]) / L, (P[i][1] - P[i - 1][1]) / L]; } acc += L; } return [...P[P.length - 1], 1, 0]; };
+      const INK = '#4A4338', DECK = '#FBF6EA', BRONZE = '#7A5A3A';
+      const mapLabel = (x, z, text, size, fill, rot, cls, weight) =>
+        '<text class="' + cls + '" x="' + x + '" y="' + z + '" transform="rotate(' + (rot || 0) + ' ' + x + ' ' + z + ')" text-anchor="middle" dominant-baseline="middle" font-family="Noto Serif CJK SC, Songti SC, serif" font-weight="' + (weight || 700) + '" font-size="' + size + '" letter-spacing="' + Math.round(size * 0.12) + '" fill="' + fill + '" stroke="rgba(251,247,238,0.92)" stroke-width="' + Math.round(size * 0.22) + '" stroke-linejoin="round" paint-order="stroke" data-size="' + size + '" data-px="' + (cls.indexOf('cross-label') >= 0 ? 11 : cls.indexOf('hill-label') >= 0 ? 12 : 14) + '">' + text + '</text>';
+      const angleOf = (tx, tz) => { let a = Math.atan2(tz, tx) * 180 / Math.PI; if (a > 90) a -= 180; if (a < -90) a += 180; return Math.round(a); };
+
+      // tunnels first (under everything else crossing the river): dashed under-river lines
+      for (const [key, name] of [['tunnel1', '武汉长江隧道'], ['tunnelRail', '武汉长江公铁隧道']]) {
+        const P = CROSS[key];
+        S.push('<g class="tunnel" data-name="' + name + '">');
+        S.push(line(P, 'rgba(251,247,238,0.75)', 6.5));
+        S.push(line(P, '#5E6B78', 2.4, ' stroke-dasharray="7 5"'));
+        // portal ticks at both ends
+        for (const e of [P[0], P[P.length - 1]]) S.push('<circle class="xing" cx="' + e[0] + '" cy="' + e[1] + '" r="70" fill="#FBF7EE" stroke="#5E6B78" stroke-width="1.6"' + NS + '/>');
+        S.push('</g>');
+      }
+      // ordinary bridges: pale deck with ink edges + abutment ticks
+      for (const [key, name] of [['bridge2', '武汉长江二桥'], ['yingwuzhou', '鹦鹉洲长江大桥'], ['erqi', '二七长江大桥'], ['jianghan', '江汉桥'], ['qingchuan', '晴川桥']]) {
+        const P = CROSS[key];
+        S.push('<g class="bridge" data-name="' + name + '">');
+        S.push(line(P, INK, 6.2));
+        S.push(line(P, DECK, 3.8));
+        for (const [e, nb] of [[P[0], P[1]], [P[P.length - 1], P[P.length - 2]]]) {
+          const L = Math.hypot(e[0] - nb[0], e[1] - nb[1]) || 1, nx = -(e[1] - nb[1]) / L, nz = (e[0] - nb[0]) / L;
+          S.push('<line class="xing" x1="' + (e[0] - nx * 150) + '" y1="' + (e[1] - nz * 150) + '" x2="' + (e[0] + nx * 150) + '" y2="' + (e[1] + nz * 150) + '" stroke="' + INK + '" stroke-width="2"' + NS + '/>');
+        }
+        S.push('</g>');
+      }
+      // 武汉长江大桥: hand-drawn vintage double-deck steel truss (geometry rebuilt per zoom so the truss keeps a readable screen width)
+      S.push('<g class="bridge bridge-truss" data-name="武汉长江大桥" id="truss1"></g>');
+      window.__truss1 = k => {
+        const P = CROSS.bridge1;
+        // half-width: at least 5.2 screen px, grows with the map up to 11 px; never smaller than the drawn deck
+        const Hpx = Math.min(11, Math.max(5.2, 150 * k));
+        const H = Hpx / k;
+        const stepPx = Math.max(7, Math.min(13, 230 * k));
+        const R = resample(P, stepPx / k);
+        let d = '';
+        for (let i = 0; i < R.length; i++) {
+          const p = R[i];
+          const ax = p.x + p.nx * H, az = p.z + p.nz * H, bx = p.x - p.nx * H, bz = p.z - p.nz * H;
+          d += 'M' + ax.toFixed(0) + ' ' + az.toFixed(0) + 'L' + bx.toFixed(0) + ' ' + bz.toFixed(0);
+          if (i + 1 < R.length) {
+            const q = R[i + 1];
+            const cx = q.x + q.nx * H, cz = q.z + q.nz * H, dx = q.x - q.nx * H, dz = q.z - q.nz * H;
+            if (i % 2 === 0) d += 'M' + ax.toFixed(0) + ' ' + az.toFixed(0) + 'L' + dx.toFixed(0) + ' ' + dz.toFixed(0);
+            else d += 'M' + bx.toFixed(0) + ' ' + bz.toFixed(0) + 'L' + cx.toFixed(0) + ' ' + cz.toFixed(0);
+          }
+        }
+        const chord = sgn => line(resample(P, 120).map(p => [(p.x + p.nx * H * sgn).toFixed(0), (p.z + p.nz * H * sgn).toFixed(0)]), BRONZE, 1.4);
+        const out = [];
+        out.push(line(P, 'rgba(60,50,38,0.28)', Hpx * 2 + 3));
+        out.push(line(P, BRONZE, Hpx * 2));
+        out.push(line(P, '#EFE3CC', Math.max(3, Hpx * 2 - 4.5)));
+        out.push('<path class="xing" d="' + d + '" fill="none" stroke="' + BRONZE + '" stroke-width="1.1"' + NS + '/>');
+        out.push(chord(1)); out.push(chord(-1));
+        // piers
+        const Pp = (Hpx + 3.5) / k;
+        for (const f of [0.22, 0.37, 0.52, 0.67, 0.82]) {
+          const [x, z, tx, tz] = at(P, f); const nx = -tz, nz = tx;
+          out.push('<line class="xing" x1="' + (x - nx * Pp) + '" y1="' + (z - nz * Pp) + '" x2="' + (x + nx * Pp) + '" y2="' + (z + nz * Pp) + '" stroke="' + BRONZE + '" stroke-width="2.6" stroke-linecap="round"' + NS + '/>');
+        }
+        // bridgehead towers (民族风格桥头堡) at both ends
+        const sc = Math.max(1, 4.6 / k / 150);
+        for (const e of [P[0], P[P.length - 1]]) {
+          out.push('<g transform="translate(' + e[0] + ' ' + e[1] + ') scale(' + sc.toFixed(3) + ')">' +
+            '<rect x="-95" y="-120" width="190" height="240" rx="18" fill="#EFE3CC" stroke="' + BRONZE + '" stroke-width="' + (1.6 / sc).toFixed(2) + '"' + NS + '/>' +
+            '<path d="M-120 -120 L0 -250 L120 -120 Z" fill="#8C5A45" stroke="' + BRONZE + '" stroke-width="' + (1.4 / sc).toFixed(2) + '" stroke-linejoin="round"' + NS + '/></g>');
+        }
+        return out.join('');
+      };
+      // crossing labels
+      // dist is in screen px at the desktop overview scale (~0.0296 px per unit); convert to map units
+      const crossLabel = (P, f, name, side, distPx, size) => {
+        const [x, z, tx, tz] = at(P, f); const nx = -tz, nz = tx;
+        const lab = mapLabel(Math.round(x), Math.round(z), name, size, '#4E463A', angleOf(tx, tz), 'cross-label', 700);
+        S.push(lab.replace('<text ', '<text data-ax="' + x.toFixed(1) + '" data-az="' + z.toFixed(1) + '" data-ox="' + (nx * side).toFixed(4) + '" data-oz="' + (nz * side).toFixed(4) + '" data-off="' + distPx + '" data-rot="' + angleOf(tx, tz) + '" '));
+      };
+      crossLabel(CROSS.bridge1, 0.45, '武汉长江大桥', -1, 28, 300);
+      crossLabel(CROSS.bridge2, 0.84, '武汉长江二桥', 1, 14, 250);
+      crossLabel(CROSS.yingwuzhou, 0.30, '鹦鹉洲长江大桥', 1, 16, 250);
+      crossLabel(CROSS.erqi, 0.45, '二七长江大桥', -1, 15, 250);
+      crossLabel(CROSS.jianghan, 0.5, '江汉桥', -1, 14, 230);
+      crossLabel(CROSS.qingchuan, 0.5, '晴川桥', 1, 14, 230);
+      crossLabel(CROSS.tunnel1, 0.75, '武汉长江隧道', 1, 13, 230);
+      crossLabel(CROSS.tunnelRail, 0.40, '武汉长江公铁隧道', 1, 13, 230);
+
+      // lakes & hills
+      S.push(mapLabel(7900, 4350, '沙 湖', 560, 'rgba(38,92,132,0.88)', 0, 'geo-label water-label', 700));
+      S.push('<text class="geo-label water-label east-lake" x="10400" y="2300" text-anchor="middle" font-family="Noto Serif CJK SC, Songti SC, serif" font-weight="700" font-size="620" fill="rgba(38,92,132,0.88)" stroke="rgba(255,255,255,0.75)" stroke-width="110" stroke-linejoin="round" paint-order="stroke" data-size="620" data-px="15"><tspan x="10400" dy="-0.1em">东</tspan><tspan x="10400" dy="1.15em">湖</tspan></text>');
+      S.push(mapLabel(-9200, 5900, '月 湖', 420, 'rgba(38,92,132,0.86)', 0, 'geo-label water-label', 700));
+      S.push(mapLabel(-5100, 7380, '龟 山', 330, 'rgba(96,104,70,0.85)', 0, 'geo-label hill-label', 600));
+      S.push(mapLabel(2700, 10600, '蛇 山', 330, 'rgba(96,104,70,0.85)', 0, 'geo-label hill-label', 600));
+      S.push(mapLabel(8800, 10350, '珞珈山', 320, 'rgba(96,104,70,0.85)', 0, 'geo-label hill-label', 600));
+    }
 
     // compass rose
     const cx = -6100, cz = -9000;
@@ -251,8 +374,20 @@
     for (const b of order) {
       const [ax, ay] = anchorScreen(b);
       if (ax < vr.left - 40 || ax > vr.right + 40 || ay < vr.top - 40 || ay > vr.bottom + 60) continue; // off-screen: stays a dot
-      const box = { l: ax - fw / 2 - gap, r: ax + fw / 2 + gap, t: ay - fh + 16 - gap, b: ay + 18 + gap };
-      const hit = placed.some(p => box.l < p.r && box.r > p.l && box.t < p.b && box.b > p.t);
+      const box = { l: ax - fw / 2 - gap, r: ax + fw / 2 + gap, t: ay - fh + 16 - gap, b: ay + 18 + gap, id: b.id, ay };
+      const hit = placed.some(p => {
+        if (!(box.l < p.r && box.r > p.l && box.t < p.b && box.b > p.t)) return false;
+        // v10: on desktop overview let 81 (第一纱厂钟楼) show on the Wuchang bank next to 72 — the generic
+        // footprint is taller than these two drawings; compare their real extents (81's label goes above).
+        // v10: on tall phone overviews 81 (第一纱厂钟楼) is blocked only by the generic footprints of 72 and 01
+        // (江汉关, across the river); with its label hidden the real drawing fits between 01 and 72.
+        if (ov && mobile && b.id === '81' && (p.id === '72' || p.id === '01')) return false;
+        if (ov && isDesktop() && ((b.id === '81' && p.id === '72') || (b.id === '72' && p.id === '81'))) {
+          const b81 = b.id === '81' ? box : p, b72 = b.id === '72' ? box : p;
+          return b81.ay + 2 > b72.ay - 56; // 81 drawing bottom (+small gap) vs 72 badge/drawing top
+        }
+        return true;
+      });
       if (hit && b.id !== currentId) continue;
       placed.push(box); expanded.add(b.id);
     }
@@ -317,6 +452,35 @@
     // moving the visible window by +dx in map units means decreasing view.x by dx*k
     view.x -= dx * k; view.y -= dz * k;
   }
+  // v10: geographic / bridge labels keep a readable screen size (clamped) instead of shrinking with the overview
+  let trussKey = 0;
+  function updateTruss() {
+    const g = document.getElementById('truss1');
+    if (!g || !window.__truss1) return;
+    const k = U * view.s;
+    if (Math.abs(k - trussKey) < 1e-6) return;
+    trussKey = k;
+    g.innerHTML = window.__truss1(k);
+  }
+  function updateGeoLabels() {
+    const k = U * view.s;
+    const desk = isDesktop();
+    for (const t of baseSvg.querySelectorAll('[data-px]')) {
+      const base = +t.dataset.size;
+      const want = +t.dataset.px * (desk ? 1.2 : 1);
+      const px = Math.max(base * k, Math.min(want, base * k * 3.2));
+      const size = px / k;
+      t.setAttribute('font-size', size.toFixed(1));
+      t.setAttribute('stroke-width', (size * 0.22).toFixed(1));
+      t.setAttribute('letter-spacing', (size * 0.1).toFixed(1));
+      if (t.dataset.off) {
+        // crossing labels: constant screen-px offset from the deck at every zoom / viewport
+        const cx = +t.dataset.ax + +t.dataset.ox * +t.dataset.off / k, cz = +t.dataset.az + +t.dataset.oz * +t.dataset.off / k;
+        t.setAttribute('x', cx.toFixed(1)); t.setAttribute('y', cz.toFixed(1));
+        t.setAttribute('transform', 'rotate(' + t.dataset.rot + ' ' + cx.toFixed(1) + ' ' + cz.toFixed(1) + ')');
+      }
+    }
+  }
   function applyTransform() {
     clampPan();
     // v8: translate only. Scaling #world made Chromium stretch a cached bitmap (blurry, esp. while dragging).
@@ -330,6 +494,8 @@
       svg.setAttribute('height', WH * U * view.s);
     }
     placeMarkers();
+    updateGeoLabels();
+    updateTruss();
     {
       // screen-space displacements (off) stay constant while zooming; only their world-unit CSS offsets change
       for (const b of B) {
@@ -458,7 +624,7 @@
   function bankConstraints(id) {
     const n = +id;
     if (n <= 71) return [[Y_WEST, -1, id === '15' ? 40 : 110], [HAN_NORTH, -1, 110]];
-    if (n <= 78 || (n >= 81 && n <= 88)) return [[Y_EAST, -1, 110]]; // v9: 81–88 are Wuchang riverfront / Dufu Di / Shouyi
+    if (n <= 78 || (n >= 81 && n <= 88) || n === 92) return [[Y_EAST, -1, 110]]; // v9: 81–88 are Wuchang riverfront / Dufu Di / Shouyi
     return [[HAN_SOUTH, -1, 80], [Y_WEST, -1, 30]];
   }
   // returns corrected point if p violates id's land region, else null
@@ -1096,6 +1262,10 @@
         if (check()) { el.classList.remove('lbl-above'); el.classList.add('lbl-hide'); }
       }
     }
+    if (window.innerWidth <= 480 && homeView && view.s < homeView.s * 1.6 && expanded.has('81')) {
+      const e81 = markerEls['81']; e81.classList.remove('lbl-above'); e81.classList.add('lbl-hide');
+      const e01 = markerEls['01']; if (e01) e01.classList.remove('lbl-hide', 'lbl-above');
+    }
     void bodies;
     // v6 tier 2: when zoomed in (>= 1.6x overview) buildings that could not become drawings
     // become a compact zone-colored "编号 + 短名称" pill, or a numbered badge if the pill doesn't fit.
@@ -1381,7 +1551,7 @@
   const caption = document.getElementById('route-caption');
   function buildPills() {
     const nav = document.getElementById('routes');
-    let html = '<button class="pill active" data-route="all"><span class="dot dot-all"></span>全部 <em>(91)</em></button>';
+    let html = '<button class="pill active" data-route="all"><span class="dot dot-all"></span>全部 <em>(92)</em></button>';
     for (const rid of ROUTE_ORDER) {
       const r = ROUTES[rid];
       html += '<button class="pill" data-route="' + rid + '"><span class="dot" style="background:' + r.color + '"></span>' + esc(r.short) + ' <em>' + r.order.length + '</em></button>';
