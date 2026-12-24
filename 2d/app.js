@@ -517,8 +517,55 @@
     }
   }
 
+  // v7 route mode: route buildings stay exactly on the fixed map-space layout computed once by
+  // computeRouteLayout (LP(b)); no viewport-edge push, no screen-space repulsion, so panning or
+  // zooming never moves a route building or the route line. Only labels may flip above / hide.
+  function resolveRouteMode() {
+    for (const b of B) {
+      const el = markerEls[b.id];
+      el.classList.remove('lbl-hide', 'lbl-above', 'pin-hide', 'moved');
+      const inner = el.querySelector('.inner');
+      inner.style.setProperty('--ox', '0px');
+      inner.style.setProperty('--oy', '0px');
+      off[b.id] = [0, 0];
+    }
+    const arts = B.filter(b => markerEls[b.id].classList.contains('as-art'));
+    const bodyBox = b => {
+      const el = markerEls[b.id];
+      const bs = [el.querySelector('img').getBoundingClientRect(), el.querySelector('.badge').getBoundingClientRect()].filter(r => r.width);
+      if (!bs.length) return null;
+      return { l: Math.min(...bs.map(r => r.left)), t: Math.min(...bs.map(r => r.top)), r: Math.max(...bs.map(r => r.right)), b: Math.max(...bs.map(r => r.bottom)) };
+    };
+    const hit = (a, c, pad) => a.l < c.r + pad && a.r > c.l - pad && a.t < c.b + pad && a.b > c.t - pad;
+    const order = arts.slice().sort((a, b) => (LANDMARKS.has(b.id) - LANDMARKS.has(a.id)) || a.id.localeCompare(b.id));
+    const placed = [];
+    for (const b of order) {
+      const el = markerEls[b.id];
+      const lab = el.querySelector('.label');
+      const collides = () => {
+        const r = lab.getBoundingClientRect();
+        if (!r.width) return false;
+        const box = { l: r.left, t: r.top, r: r.right, b: r.bottom };
+        for (const o of arts) { if (o.id === b.id) continue; const ob = bodyBox(o); if (ob && hit(box, ob, 1)) return true; }
+        return placed.some(p => hit(box, p, 1));
+      };
+      el.classList.remove('lbl-hide', 'lbl-above');
+      const lr = lab.getBoundingClientRect();
+      if (lr.width) {
+        if (collides()) {
+          el.classList.add('lbl-above');
+          if (collides()) { el.classList.remove('lbl-above'); el.classList.add('lbl-hide'); }
+          else { const r2 = lab.getBoundingClientRect(); placed.push({ l: r2.left, t: r2.top, r: r2.right, b: r2.bottom }); }
+        } else placed.push({ l: lr.left, t: lr.top, r: lr.right, b: lr.bottom });
+      }
+    }
+    drawRoutePath(activeRoute);
+    clearLeaders();
+  }
+
   function resolveLabels() {
     if (activeRoute === 'all') { resolveAllMode(); return; }
+    if (activeRoute !== 'all') { resolveRouteMode(); return; }
     for (const b of B) {
       const el = markerEls[b.id];
       el.classList.remove('lbl-hide', 'lbl-above', 'pin-hide', 'moved');
@@ -1223,11 +1270,11 @@
   const walkOrders = {};
   function computeWalkOrder(routeId) {
     const r = ROUTES[routeId];
-    const cacheKey = routeId + '@' + view.s.toFixed(4) + ':' + (isDesktop() ? 'd' : 'm');
+    const cacheKey = routeId + ':' + (isDesktop() ? 'd' : 'm'); // v7: fixed layout, independent of zoom/pan
     if (walkOrders[cacheKey]) return walkOrders[cacheKey];
     const ids = r.order;
-    // order along the positions actually displayed (layout + screen offset), so the drawn line never crosses itself
-    const P = id => displayedMapPos(id);
+    // v7: order along the fixed route layout positions LP(b)
+    const P = id => LP(byId[id]);
     const D = (a, b) => Math.hypot(P(a)[0] - P(b)[0], P(a)[1] - P(b)[1]);
     const len = o => { let s = 0; for (let i = 1; i < o.length; i++) s += D(o[i - 1], o[i]); return s; };
     const cross = (a, b, c, d) => { const t = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]); const d1 = t(c, d, a), d2 = t(c, d, b), d3 = t(a, b, c), d4 = t(a, b, d); return ((d1 > 0) !== (d2 > 0)) && ((d3 > 0) !== (d4 > 0)); };
@@ -1278,7 +1325,7 @@
     const r = ROUTES[routeId];
     const P = [];
     computeWalkOrder(routeId).forEach(id => {
-      const p = displayedMapPos(id);
+      const p = LP(byId[id]); // v7: fixed map position, never shifts with pan/zoom
       if (P.length && Math.hypot(P[P.length - 1][0] - p[0], P[P.length - 1][1] - p[1]) < 5) return;
       P.push(p);
     });
