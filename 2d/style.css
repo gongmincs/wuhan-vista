@@ -474,3 +474,55 @@ body.overview .marker.as-art .label { font-size: 11.5px; }
   .zone-legend .zl-i i { width: 11px; height: 11px; }
   .hint { display: block; bottom: 96px; }
 }
+
+/* ================= v6: tap reliability, 3-tier LOD, detail badge text ================= */
+#viewport, #viewport *, .marker, .marker * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.marker, .marker .inner, .marker .art, .marker .label, .marker .badge, .marker .pin { pointer-events: auto; }
+.marker img { pointer-events: none; }
+.marker .pin b, .marker .pin em { pointer-events: none; font-style: normal; font-weight: 700; }
+.marker .pin em { display: none; }
+.marker .pin b { display: none; }
+
+/* tier 2a: numbered circular badge (18px, zone color, white number) */
+.marker.as-pin.lod-num .pin {
+  min-width: 18px; width: auto; height: 18px; padding: 0 2px; border-radius: 999px;
+  font-size: 9.5px; color: #fff; letter-spacing: 0;
+  background: var(--c); border: 1.5px solid #fff;
+  box-shadow: 0 1px 3px rgba(30,34,38,0.28);
+}
+.marker.as-pin.lod-num .pin b { display: inline; }
+.marker.as-pin.lod-num::after {
+  content: ''; position: absolute; left: 50%; top: 0; width: 28px; height: 28px;
+  transform: translate(-50%, -50%) scale(var(--inv, 1));
+}
+/* tier 2b: compact "编号 + 短名称" pill (~18px tall) */
+.marker.as-pin.lod-pill { z-index: 3; }
+.marker.as-pin.lod-num { z-index: 2; }
+.marker.as-pin.lod-pill .pin {
+  display: inline-flex; align-items: center; gap: 3px;
+  min-width: 0; width: auto; height: 18px; padding: 0 7px 0 2px; border-radius: 999px;
+  font-size: 10.5px; color: #fff; white-space: nowrap;
+  background: var(--c); border: 1.5px solid #fff;
+  box-shadow: 0 1px 4px rgba(30,34,38,0.25);
+}
+.marker.as-pin.lod-pill .pin b {
+  display: inline-grid; place-items: center; min-width: 15px; height: 14px; padding: 0 2px;
+  border-radius: 999px; background: rgba(255,255,255,0.24); font-size: 9px;
+}
+.marker.as-pin.lod-pill .pin em { display: inline; font-family: var(--serif); letter-spacing: 0.02em; }
+.marker.as-pin.lod-pill::after {
+  content: ''; position: absolute; left: 50%; top: 0; width: 40px; height: 28px;
+  transform: translate(-50%, -50%) scale(var(--inv, 1));
+}
+.marker.as-pin.lod-dot { z-index: 1; }
+.marker.selected.as-pin .pin { box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 32%, transparent), 0 1px 4px rgba(30,34,38,0.25); }
+
+/* detail card title number badge: white bold digits on the zone-colored pill */
+.card h2 .no {
+  display: inline-grid; place-items: center; vertical-align: 4px;
+  min-width: 36px; height: 28px; padding: 0 8px; margin-right: 9px; border-radius: 999px;
+  background: var(--c); color: #fff !important; font-weight: 700; font-size: 16px; letter-spacing: 0.02em;
+  box-shadow: 0 1px 4px rgba(30,34,38,0.18);
+}
+.banner .banner-no { color: #fff; }
+

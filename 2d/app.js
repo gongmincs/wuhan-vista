@@ -162,9 +162,9 @@
       el.innerHTML = '<span class="inner">' +
         '<span class="art"><img data-src="' + b.img + '" alt="" draggable="false" decoding="async"><span class="badge">' + b.id + '</span></span>' +
         '<span class="label">' + esc(b.short) + '</span>' +
-        '<span class="pin">' + b.id + '</span>' +
+        '<span class="pin"><b>' + b.id + '</b><em>' + esc(pillName(b)) + '</em></span>' +
         '</span>';
-      el.addEventListener('click', ev => { ev.stopPropagation(); openCard(b.id); });
+      el.addEventListener('click', ev => { ev.stopPropagation(); delete el.dataset.tapPending; if (!moved || ev.detail === 0) openCard(b.id); });
       const imgEl = el.querySelector('img');
       imgEl.addEventListener('load', scheduleResolve);
       // some browsers drop the first decode when the marker is re-laid-out during startup; retry once or twice
@@ -180,6 +180,12 @@
       markersEl.appendChild(el);
       markerEls[b.id] = el;
     }
+  }
+  function pillName(b) {
+    let n = String(b.short || b.name).replace(/（[^）]*）/g, '').replace(/\s+/g, '');
+    n = n.replace(/(旧址|旧居|故居|遗址)$/, '');
+    if (n.length > 8) n = n.slice(0, 8);
+    return n;
   }
   function ensureImg(id) {
     const img = markerEls[id].querySelector('img');
@@ -214,6 +220,8 @@
       const show = routeMode && !offRoute;
       el.classList.toggle('as-art', show);
       el.classList.toggle('as-pin', !show);
+      el.classList.remove('lod-num', 'lod-pill');
+      el.classList.toggle('lod-dot', !show);
       el.classList.toggle('dim', offRoute);
       if (show) ensureImg(b.id);
     }
@@ -231,9 +239,11 @@
   // footprint (at its true anchor) does not collide with an already expanded drawing. Others stay dots on their anchors.
   function budgetExpand(cands, opts) {
     const mobile = window.innerWidth <= 480;
-    const fw = mobile ? 76 : (isDesktop() ? 96 : 84);
-    const fh = mobile ? 72 : (isDesktop() ? 90 : 80);
-    const gap = 4;
+    // v6: at overview zoom use a tighter footprint so ~9–11 landmark drawings can show on phones
+    const ov = !!(homeView && view.s < homeView.s * 1.6);
+    const fw = ov ? (mobile ? 58 : (isDesktop() ? 90 : 78)) : (mobile ? 76 : (isDesktop() ? 96 : 84));
+    const fh = ov ? (mobile ? 56 : (isDesktop() ? 84 : 74)) : (mobile ? 72 : (isDesktop() ? 90 : 80));
+    const gap = ov ? 1 : 4;
     const vr = viewport.getBoundingClientRect();
     const order = cands.slice().sort((a, b) => lodPriority(a) - lodPriority(b) || a.id.localeCompare(b.id));
     const placed = [];
@@ -263,17 +273,40 @@
   const innerEls = {};
   // v5: pan bounds — keep the visible map rectangle inside the area where the rivers are fully drawn,
   // so dragging can never reveal the far ends of the Yangtze / Han River extensions (map units)
-  const PAN_LIMIT = { x0: -32600, x1: 28900, z0: -34000, z1: 25200 };
+  // v6: the pannable area is exactly the overview framing (homeView), so the viewport is always
+  // filled with Wuhan map content and can never be dragged into the empty ground beyond it.
+  function homeRect() {
+    const { w, h } = vpSize();
+    const k = homeView.s * U;
+    return {
+      x0: -homeView.x / k + WX0, x1: (w - homeView.x) / k + WX0,
+      z0: -homeView.y / k + WZ0, z1: (h - homeView.y) / k + WZ0,
+    };
+  }
+  // v6: actual map content — all 80 buildings plus the Three-Towns rivers and East Lake, with a modest margin
+  const CONTENT = { x0: -12500, x1: 22500, z0: -11000, z1: 12800 };
+  function panLimit() {
+    const H = homeRect();
+    return {
+      H,
+      x0: Math.max(H.x0, CONTENT.x0), x1: Math.min(H.x1, CONTENT.x1),
+      z0: Math.max(H.z0, CONTENT.z0), z1: Math.min(H.z1, CONTENT.z1),
+    };
+  }
   function clampPan() {
+    if (!homeView) return;
+    const PAN_LIMIT = panLimit();
     const { w, h } = vpSize();
     const k = view.s * U;
     const left = -view.x / k + WX0, right = (w - view.x) / k + WX0;
     const top = -view.y / k + WZ0, bot = (h - view.y) / k + WZ0;
     let dx = 0, dz = 0;
-    if (right - left >= PAN_LIMIT.x1 - PAN_LIMIT.x0) dx = (PAN_LIMIT.x0 + PAN_LIMIT.x1) / 2 - (left + right) / 2;
+    const H = PAN_LIMIT.H;
+    // when the viewport spans more than the content (overview), keep the overview framing itself
+    if (right - left >= PAN_LIMIT.x1 - PAN_LIMIT.x0) dx = H.x0 - left;
     else if (left < PAN_LIMIT.x0) dx = PAN_LIMIT.x0 - left;
     else if (right > PAN_LIMIT.x1) dx = PAN_LIMIT.x1 - right;
-    if (bot - top >= PAN_LIMIT.z1 - PAN_LIMIT.z0) dz = (PAN_LIMIT.z0 + PAN_LIMIT.z1) / 2 - (top + bot) / 2;
+    if (bot - top >= PAN_LIMIT.z1 - PAN_LIMIT.z0) dz = H.z0 - top;
     else if (top < PAN_LIMIT.z0) dz = PAN_LIMIT.z0 - top;
     else if (bot > PAN_LIMIT.z1) dz = PAN_LIMIT.z1 - bot;
     // moving the visible window by +dx in map units means decreasing view.x by dx*k
@@ -854,6 +887,8 @@
       const show = expanded.has(b.id);
       el.classList.toggle('as-art', show);
       el.classList.toggle('as-pin', !show);
+      el.classList.remove('lod-num', 'lod-pill');
+      el.classList.toggle('lod-dot', !show);
       if (show) ensureImg(b.id);
     }
     if (activeRoute === 'all') { pathSvg.innerHTML = ''; }
@@ -889,6 +924,44 @@
       }
     }
     void bodies;
+    // v6 tier 2: when zoomed in (>= 1.6x overview) buildings that could not become drawings
+    // become a compact zone-colored "编号 + 短名称" pill, or a numbered badge if the pill doesn't fit.
+    const tier = { pill: [], num: [], dot: [] };
+    const zoomedIn = !!(homeView && view.s >= homeView.s * 1.6);
+    if (zoomedIn) {
+      const obstacles = [];
+      for (const b of arts) {
+        const el = markerEls[b.id];
+        const rs = [el.querySelector('img').getBoundingClientRect(), el.querySelector('.badge').getBoundingClientRect()];
+        if (!el.classList.contains('lbl-hide')) rs.push(el.querySelector('.label').getBoundingClientRect());
+        for (const r of rs) if (r.width) obstacles.push({ l: r.left - 2, t: r.top - 2, r: r.right + 2, b: r.bottom + 2 });
+      }
+      const vrr = viewport.getBoundingClientRect();
+      const rest = B.filter(b => !expanded.has(b.id)).sort((a, b) => lodPriority(a) - lodPriority(b) || a.id.localeCompare(b.id));
+      const overlaps = box => obstacles.some(o => box.l < o.r && box.r > o.l && box.t < o.b && box.b > o.t);
+      for (const b of rest) {
+        const el = markerEls[b.id];
+        const [ax, ay] = anchorScreen(b);
+        if (ax < vrr.left - 20 || ax > vrr.right + 20 || ay < vrr.top - 20 || ay > vrr.bottom + 20) { tier.dot.push(b.id); continue; }
+        const name = pillName(b);
+        const pw = 22 + name.length * 11.5 + 12; // approx pill width, px
+        const pillBox = { l: ax - pw / 2 - 2, r: ax + pw / 2 + 2, t: ay - 11, b: ay + 11 };
+        let kind;
+        const pillOnScreen = pillBox.l >= vrr.left + 2 && pillBox.r <= vrr.right - 2;
+        if (pillOnScreen && !overlaps(pillBox)) { kind = 'pill'; obstacles.push(pillBox); }
+        else {
+          const nb = { l: ax - 11, r: ax + 11, t: ay - 11, b: ay + 11 };
+          kind = 'num';
+          if (!overlaps(nb)) obstacles.push(nb);
+        }
+        el.classList.remove('lod-dot');
+        el.classList.add(kind === 'pill' ? 'lod-pill' : 'lod-num');
+        tier[kind].push(b.id);
+      }
+    } else {
+      for (const b of B) if (!expanded.has(b.id)) tier.dot.push(b.id);
+    }
+    window.__tiers = { art: [...expanded], ...tier, zoomedIn };
     window.__expanded = [...expanded];
   }
 
@@ -1021,15 +1094,26 @@
     if (animated) animateTo(target, 250); else { Object.assign(view, target); apply(); }
   }
 
-  // pointer gestures
+  // pointer gestures (v6: tap-friendly — no pointer capture until the gesture is clearly a drag,
+  // and a tap tolerates ~11px of finger/mouse micro-movement)
   const pointers = new Map();
-  let lastPinch = null, moved = false;
+  let lastPinch = null, moved = false, gestureStart = null, gestureMarker = null, captured = false, multiTouch = false;
+  let lastTapOpen = 0;
+  const TAP_SLOP = 11; // px
+  function hitMarkerAt(x, y) {
+    const el = document.elementFromPoint(x, y);
+    return el ? el.closest('.marker') : null;
+  }
   viewport.addEventListener('pointerdown', e => {
-    viewport.setPointerCapture(e.pointerId);
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (pointers.size === 1) moved = false;
-    if (pointers.size === 2) { const [a, b] = [...pointers.values()]; lastPinch = { d: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 }; }
-    viewport.classList.add('dragging');
+    if (pointers.size === 1) {
+      moved = false; captured = false; multiTouch = false;
+      gestureStart = { x: e.clientX, y: e.clientY };
+      gestureMarker = e.target.closest ? e.target.closest('.marker') : null;
+      if (!gestureMarker) gestureMarker = hitMarkerAt(e.clientX, e.clientY);
+    }
+    if (pointers.size === 2) { multiTouch = true; moved = true; const [a, b] = [...pointers.values()]; lastPinch = { d: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 }; }
     hideHint();
   });
   viewport.addEventListener('pointermove', e => {
@@ -1037,10 +1121,18 @@
     const prev = pointers.get(e.pointerId);
     const cur = { x: e.clientX, y: e.clientY };
     pointers.set(e.pointerId, cur);
+    if (pointers.size === 1 && !moved && gestureStart) {
+      if (Math.hypot(cur.x - gestureStart.x, cur.y - gestureStart.y) <= TAP_SLOP) return; // still a tap: don't pan, don't capture
+      moved = true;
+    }
     if (anim) { cancelAnimationFrame(anim); anim = null; }
+    if (!captured) {
+      captured = true;
+      try { viewport.setPointerCapture(e.pointerId); } catch (_) {}
+      viewport.classList.add('dragging');
+    }
     if (pointers.size === 1) {
       const dx = cur.x - prev.x, dy = cur.y - prev.y;
-      if (Math.abs(dx) + Math.abs(dy) > 2) moved = true;
       view.x += dx; view.y += dy; requestMotion();
     } else if (pointers.size === 2 && lastPinch) {
       moved = true;
@@ -1057,9 +1149,28 @@
     }
   });
   function endPointer(e) {
+    const wasTracked = pointers.has(e.pointerId);
     pointers.delete(e.pointerId);
+    if (captured) { try { if (viewport.hasPointerCapture(e.pointerId)) viewport.releasePointerCapture(e.pointerId); } catch (_) {} }
     if (pointers.size < 2) lastPinch = null;
-    if (pointers.size === 0) { viewport.classList.remove('dragging'); endMotion(); }
+    if (pointers.size === 0) {
+      viewport.classList.remove('dragging');
+      if (motionActive || motionRaf) endMotion();
+      // tap fallback: a tap that began on a building opens its story even if the click was retargeted
+      if (wasTracked && e.type === 'pointerup' && !moved && !multiTouch && gestureMarker && gestureStart &&
+          Math.hypot(e.clientX - gestureStart.x, e.clientY - gestureStart.y) <= TAP_SLOP + 3) {
+        const id = gestureMarker.dataset.id;
+        const upMarker = hitMarkerAt(e.clientX, e.clientY);
+        if (!upMarker || upMarker === gestureMarker || gestureMarker.classList.contains('as-pin')) {
+          const mk = gestureMarker;
+          mk.dataset.tapPending = id;
+          setTimeout(() => {
+            if (mk.dataset.tapPending) { delete mk.dataset.tapPending; openCard(id); }
+          }, 0);
+        }
+      }
+      captured = false;
+    }
   }
   viewport.addEventListener('pointerup', endPointer);
   viewport.addEventListener('pointercancel', endPointer);
@@ -1072,7 +1183,7 @@
   }, { passive: false });
   viewport.addEventListener('click', e => {
     if (moved) return;
-    if (!e.target.closest('.marker')) { if (!card.hidden) closeSheets(); }
+    if (!e.target.closest('.marker') && !gestureMarker && performance.now() - lastCardOpen > 450) { if (!card.hidden) closeSheets(); }
   });
   markersEl.addEventListener('click', e => { if (moved) { e.stopPropagation(); e.preventDefault(); } }, true);
   document.getElementById('zoom-ctl').addEventListener('click', e => {
@@ -1266,7 +1377,9 @@
     const target = { s, x: vx - (b.pos[0] - WX0) * U * s, y: vy - (b.pos[1] - WZ0) * U * s };
     if (animated) animateTo(target, 600); else { Object.assign(view, target); apply(); }
   }
+  let lastCardOpen = 0;
   function openCard(id, opts) {
+    lastCardOpen = performance.now();
     if (!dir.hidden) hideSheet(dir);
     currentId = id;
     ensureImg(id);
@@ -1284,7 +1397,7 @@
     for (const b of B) markerEls[b.id].classList.remove('selected');
     currentId = null;
   }
-  backdrop.addEventListener('click', closeSheets);
+  backdrop.addEventListener('click', () => { if (performance.now() - lastCardOpen > 450) closeSheets(); });
   document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', closeSheets));
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape') closeSheets();
