@@ -154,8 +154,8 @@
       const el = document.createElement('button');
       el.className = 'marker' + (LANDMARKS.has(b.id) ? ' landmark' : '');
       el.dataset.id = b.id;
-      el.style.left = ((LP(b)[0] - WX0) * U) + 'px';
-      el.style.top = ((LP(b)[1] - WZ0) * U) + 'px';
+      el.style.left = ((LP(b)[0] - WX0) * U * view.s) + 'px';
+      el.style.top = ((LP(b)[1] - WZ0) * U * view.s) + 'px';
       el.style.setProperty('--c', zoneColor(b));
       el.dataset.zone = b.zone;
       el.setAttribute('aria-label', b.id + ' ' + b.name);
@@ -284,13 +284,18 @@
     };
   }
   // v6: actual map content — all 80 buildings plus the Three-Towns rivers and East Lake, with a modest margin
-  const CONTENT = { x0: -12500, x1: 22500, z0: -11000, z1: 12800 };
+  // v8: expanded to the outer Wuhan area (north Jiang'an/Tianxingzhou, south Wuchang/Nanhu,
+  // east East Lake/WUD/Optics Valley, west Hanyang/west Hankou) so any building can be centred.
+  const CONTENT = { x0: -30000, x1: 42000, z0: -32000, z1: 34000 };
   function panLimit() {
     const H = homeRect();
+    // v8: at the overview scale the framing stays put (v6 behaviour); once zoomed in the pannable area is the union of the overview framing and the expanded outer area,
+    // so zoomed-in views can reach Wuchang / WHU / Hanyang edges; the overview itself stays put.
+    if (view.s <= homeView.s * 1.001) return { H, x0: H.x0, x1: H.x1, z0: H.z0, z1: H.z1 };
     return {
       H,
-      x0: Math.max(H.x0, CONTENT.x0), x1: Math.min(H.x1, CONTENT.x1),
-      z0: Math.max(H.z0, CONTENT.z0), z1: Math.min(H.z1, CONTENT.z1),
+      x0: Math.min(H.x0, CONTENT.x0), x1: Math.max(H.x1, CONTENT.x1),
+      z0: Math.min(H.z0, CONTENT.z0), z1: Math.max(H.z1, CONTENT.z1),
     };
   }
   function clampPan() {
@@ -314,17 +319,25 @@
   }
   function applyTransform() {
     clampPan();
-    world.style.transform = 'translate3d(' + view.x + 'px,' + view.y + 'px,0) scale(' + view.s + ')';
+    // v8: translate only. Scaling #world made Chromium stretch a cached bitmap (blurry, esp. while dragging).
+    const dpr = window.devicePixelRatio || 1;
+    const tx = Math.round(view.x * dpr) / dpr, ty = Math.round(view.y * dpr) / dpr;
+    world.style.transform = 'translate3d(' + tx + 'px,' + ty + 'px,0)';
     if (motionScale === view.s) return;
-    world.style.setProperty('--inv', (1 / view.s).toFixed(5));
-    if (motionScale) {
+    world.style.setProperty('--inv', '1');
+    for (const svg of [baseSvg, pathSvg]) {
+      svg.setAttribute('width', BASE_W * view.s);
+      svg.setAttribute('height', WH * U * view.s);
+    }
+    placeMarkers();
+    {
       // screen-space displacements (off) stay constant while zooming; only their world-unit CSS offsets change
       for (const b of B) {
         const o = off[b.id];
         if (!o || (!o[0] && !o[1])) continue;
         const inner = innerEls[b.id] || (innerEls[b.id] = markerEls[b.id].querySelector('.inner'));
-        inner.style.setProperty('--ox', (o[0] / view.s).toFixed(2) + 'px');
-        inner.style.setProperty('--oy', (o[1] / view.s).toFixed(2) + 'px');
+        inner.style.setProperty('--ox', o[0].toFixed(2) + 'px');
+        inner.style.setProperty('--oy', o[1].toFixed(2) + 'px');
       }
     }
     motionScale = view.s;
@@ -642,8 +655,8 @@
     for (const it of items) {
       const el = markerEls[it.id];
       const inner = el.querySelector('.inner');
-      inner.style.setProperty('--ox', (it.ox / view.s).toFixed(2) + 'px');
-      inner.style.setProperty('--oy', (it.oy / view.s).toFixed(2) + 'px');
+      inner.style.setProperty('--ox', it.ox.toFixed(2) + 'px');
+      inner.style.setProperty('--oy', it.oy.toFixed(2) + 'px');
       off[it.id] = [it.ox, it.oy];
       if (Math.hypot(it.ox, it.oy) > 7) el.classList.add('moved');
     }
@@ -727,9 +740,9 @@
         else if (bot > vr.bottom - 72) dy = vr.bottom - 72 - bot;
         if (dx || dy) {
           it.ox += dx; it.oy += dy;
-          el.querySelector('.inner').style.setProperty('--oy', (it.oy / view.s).toFixed(2) + 'px');
+          el.querySelector('.inner').style.setProperty('--oy', it.oy.toFixed(2) + 'px');
           const inner = el.querySelector('.inner');
-          inner.style.setProperty('--ox', (it.ox / view.s).toFixed(2) + 'px');
+          inner.style.setProperty('--ox', it.ox.toFixed(2) + 'px');
           if (Math.hypot(it.ox, it.oy) > 7) el.classList.add('moved');
         }
       }
@@ -738,8 +751,8 @@
       applyBankClamp(it);
       const el = markerEls[it.id];
       const inner = el.querySelector('.inner');
-      inner.style.setProperty('--ox', (it.ox / view.s).toFixed(2) + 'px');
-      inner.style.setProperty('--oy', (it.oy / view.s).toFixed(2) + 'px');
+      inner.style.setProperty('--ox', it.ox.toFixed(2) + 'px');
+      inner.style.setProperty('--oy', it.oy.toFixed(2) + 'px');
       off[it.id] = [it.ox, it.oy];
       el.classList.toggle('moved', Math.hypot(it.ox, it.oy) > 7);
     }
@@ -759,8 +772,8 @@
         const k = view.s;
         it.ox += dx; it.oy += dy;
         const inner = markerEls[it.id].querySelector('.inner');
-        inner.style.setProperty('--ox', (it.ox / k).toFixed(2) + 'px');
-        inner.style.setProperty('--oy', (it.oy / k).toFixed(2) + 'px');
+        inner.style.setProperty('--ox', (it.ox).toFixed(2) + 'px');
+        inner.style.setProperty('--oy', (it.oy).toFixed(2) + 'px');
       };
       const vr2 = viewport.getBoundingClientRect();
       for (let pass = 0; pass < 40; pass++) {
@@ -820,8 +833,8 @@
       const mv = (it, dx, dy) => {
         it.ox += dx; it.oy += dy;
         const inner = markerEls[it.id].querySelector('.inner');
-        inner.style.setProperty('--ox', (it.ox / view.s).toFixed(2) + 'px');
-        inner.style.setProperty('--oy', (it.oy / view.s).toFixed(2) + 'px');
+        inner.style.setProperty('--ox', it.ox.toFixed(2) + 'px');
+        inner.style.setProperty('--oy', it.oy.toFixed(2) + 'px');
       };
       for (const it of items) {
         const m = markerEls[it.id];
@@ -861,8 +874,8 @@
       const mvR = (it, dx, dy) => {
         it.ox += dx; it.oy += dy;
         const inner = markerEls[it.id].querySelector('.inner');
-        inner.style.setProperty('--ox', (it.ox / view.s).toFixed(2) + 'px');
-        inner.style.setProperty('--oy', (it.oy / view.s).toFixed(2) + 'px');
+        inner.style.setProperty('--ox', it.ox.toFixed(2) + 'px');
+        inner.style.setProperty('--oy', it.oy.toFixed(2) + 'px');
       };
       for (let pass = 0; pass < 30; pass++) {
         let moved = false;
@@ -1024,8 +1037,8 @@
   function placeMarkers() {
     for (const b of B) {
       const el = markerEls[b.id];
-      el.style.left = ((LP(b)[0] - WX0) * U) + 'px';
-      el.style.top = ((LP(b)[1] - WZ0) * U) + 'px';
+      el.style.left = ((LP(b)[0] - WX0) * U * view.s) + 'px';
+      el.style.top = ((LP(b)[1] - WZ0) * U * view.s) + 'px';
     }
   }
   function spreadLayout(ids, s, opts) {
@@ -1038,6 +1051,7 @@
         l: -f.w / 2 - 11, r: f.w / 2 + 3, t: -f.h - 11, b: lab, fixed: pinned.has(id) };
     });
     const gap = 5;
+    const maxDisp = Math.min(200, 32 / k);
     for (let iter = 0; iter < 300; iter++) {
       let moved = false;
       for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) {
@@ -1060,10 +1074,15 @@
       }
       for (const it of items) {
         if (it.fixed) continue;
-        // gentle spring toward true position
-        it.x += (it.p[0] - it.x) * 0.01; it.z += (it.p[1] - it.z) * 0.01;
+        // v8: stronger spring toward the true geographic position
+        it.x += (it.p[0] - it.x) * 0.10; it.z += (it.p[1] - it.z) * 0.10;
         const fx = clampToLand(it.id, [it.x, it.z]);
         if (fx) { it.x = fx[0]; it.z = fx[1]; }
+        // v8: hard cap — never displace a building more than MAX_DISP map units (or 32 screen px,
+        // whichever is tighter). Overlap is acceptable; scrambled geography is not.
+        const ddx = it.x - it.p[0], ddz = it.z - it.p[1];
+        const dd = Math.hypot(ddx, ddz);
+        if (dd > maxDisp) { it.x = it.p[0] + ddx * maxDisp / dd; it.z = it.p[1] + ddz * maxDisp / dd; }
       }
       if (!moved && iter > 3) break;
     }
@@ -1133,7 +1152,7 @@
   }
   function goHome(animated) { computeHome(); if (animated) animateTo(homeView, 600); else { Object.assign(view, homeView); apply(); } }
   // v5: don't allow zooming out past the overview framing (was 0.75x home -> tiny postage stamp with clipped river ends)
-  const MIN_S = () => (homeView ? homeView.s * 0.92 : 0.005), MAX_S = 1.2;
+  const MIN_S = () => (homeView ? homeView.s * 0.92 : 0.005), MAX_S = 3.2; // v8: allow deep zoom on desktop and mobile
   function zoomAt(factor, px, py, animated) {
     const ns = Math.max(MIN_S(), Math.min(MAX_S, view.s * factor));
     const k = ns / view.s;
@@ -1339,7 +1358,7 @@
     const pad = homePad();
     pad.t += isDesktop() ? 70 : 64;   // room for illustrations above anchor + banner
     pad.l += isDesktop() ? 40 : 34; pad.r += isDesktop() ? 40 : 34;
-    pad.b += 26;
+    pad.b += isDesktop() ? 26 : 64; // v8: room for the zone legend + bottom buttons
     if (!card.hidden && !isDesktop()) pad.b = Math.max(pad.b, vpSize().h * 0.5);
     return pad;
   }
