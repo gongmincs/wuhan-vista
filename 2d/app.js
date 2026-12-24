@@ -81,8 +81,12 @@
       if (w.pts.length < 3) continue;
       if (w.closed) S.push('<polygon points="' + pts(w.pts) + '" fill="' + waterFill + '"/>');
     }
-    // continue the Yangtze downstream (north) past the data extent
-    S.push('<polygon points="' + pts(yangtzeNorthExtension()) + '" fill="' + waterFill + '"/>');
+    // v5: the Yangtze continues upstream (SW, past 鹦鹉洲/白沙洲) and downstream (NE, past 天兴洲) with the
+    // real OSM river polygons (warped like the rest of the base map) stored as GEO.water entries flagged ext:true.
+    // river islands (白沙洲, 天兴洲) are holes -> paint them back as land
+    for (const isl of (GEO.islands || [])) {
+      if (isl.pts.length > 2) S.push('<polygon points="' + pts(isl.pts) + '" fill="#F3F7F2"/><polygon points="' + pts(isl.pts) + '" fill="url(#blocks)" opacity="0.85"/>');
+    }
 
     // watermarks
     const wm = (x, z, en, zh, size, fill, rot) =>
@@ -257,7 +261,26 @@
   // composited #world layer. Collision avoidance, label placement and LOD changes wait until the gesture ends.
   let motionRaf = 0, motionActive = false, motionScale = null, settleTimer = null;
   const innerEls = {};
+  // v5: pan bounds — keep the visible map rectangle inside the area where the rivers are fully drawn,
+  // so dragging can never reveal the far ends of the Yangtze / Han River extensions (map units)
+  const PAN_LIMIT = { x0: -32600, x1: 28900, z0: -34000, z1: 25200 };
+  function clampPan() {
+    const { w, h } = vpSize();
+    const k = view.s * U;
+    const left = -view.x / k + WX0, right = (w - view.x) / k + WX0;
+    const top = -view.y / k + WZ0, bot = (h - view.y) / k + WZ0;
+    let dx = 0, dz = 0;
+    if (right - left >= PAN_LIMIT.x1 - PAN_LIMIT.x0) dx = (PAN_LIMIT.x0 + PAN_LIMIT.x1) / 2 - (left + right) / 2;
+    else if (left < PAN_LIMIT.x0) dx = PAN_LIMIT.x0 - left;
+    else if (right > PAN_LIMIT.x1) dx = PAN_LIMIT.x1 - right;
+    if (bot - top >= PAN_LIMIT.z1 - PAN_LIMIT.z0) dz = (PAN_LIMIT.z0 + PAN_LIMIT.z1) / 2 - (top + bot) / 2;
+    else if (top < PAN_LIMIT.z0) dz = PAN_LIMIT.z0 - top;
+    else if (bot > PAN_LIMIT.z1) dz = PAN_LIMIT.z1 - bot;
+    // moving the visible window by +dx in map units means decreasing view.x by dx*k
+    view.x -= dx * k; view.y -= dz * k;
+  }
   function applyTransform() {
+    clampPan();
     world.style.transform = 'translate3d(' + view.x + 'px,' + view.y + 'px,0) scale(' + view.s + ')';
     if (motionScale === view.s) return;
     world.style.setProperty('--inv', (1 / view.s).toFixed(5));
@@ -989,7 +1012,8 @@
     homeView = fitBox(box, homePad(), 0.9);
   }
   function goHome(animated) { computeHome(); if (animated) animateTo(homeView, 600); else { Object.assign(view, homeView); apply(); } }
-  const MIN_S = () => (homeView ? homeView.s * 0.75 : 0.005), MAX_S = 1.2;
+  // v5: don't allow zooming out past the overview framing (was 0.75x home -> tiny postage stamp with clipped river ends)
+  const MIN_S = () => (homeView ? homeView.s * 0.92 : 0.005), MAX_S = 1.2;
   function zoomAt(factor, px, py, animated) {
     const ns = Math.max(MIN_S(), Math.min(MAX_S, view.s * factor));
     const k = ns / view.s;
