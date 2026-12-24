@@ -131,14 +131,14 @@
     // Geometry from OpenStreetMap ways, projected with the same proj+warp pipeline as the buildings.
     {
       const CROSS = {
-        bridge1: [[920, 9414], [-94, 9321], [-603, 9176], [-2352, 8487], [-3730, 7795]],
-        bridge2: [[4832, -7077], [5771, -6353], [6613, -5611], [7322, -4909], [8162, -3968], [8831, -3097]],
-        yingwuzhou: [[-5853, 9450], [-4484, 9792], [-3896, 10090], [-774, 11508], [-334, 11607], [144, 11590]],
-        erqi: [[6937, -9937], [9975, -7215], [10432, -6688]],
-        jianghan: [[-6548, 5947], [-6671, 5136]],
-        qingchuan: [[-4005, 5090], [-4010, 5522], [-3906, 5735], [-2879, 6614], [-2784, 6726], [-2751, 6855], [-2877, 7279]],
-        tunnel1: [[-613, -1102], [-603, -874], [-503, -566], [289, 296], [1223, 1092], [1640, 1312], [5349, 2801], [5919, 3057], [6033, 3131], [6537, 3812]],
-        tunnelRail: [[237, -5802], [2341, -4820], [4062, -3893], [7091, -2854], [7425, -2688], [7590, -2561], [8447, -1443], [9090, -472], [9492, 195]]
+        bridge1: [[-608.7, 9173.8], [-2352, 8487], [-2975.7, 8173.8]],
+        bridge2: [[5604.8, -6481.1], [5771, -6353], [6613, -5611], [7322, -4909], [8046.3, -4097.7]],
+        yingwuzhou: [[-4022.1, 10026.1], [-3896, 10090], [-959.9, 11423.5]],
+        erqi: [[7133.4, -9761.0], [9788.1, -7382.5]],
+        jianghan: [[-6550.5, 5930.6], [-6634.2, 5378.8]],
+        qingchuan: [[-3487.1, 6093.6], [-2879, 6614], [-2871.7, 6622.6]],
+        tunnel1: [[1612.5, 1297.5], [1640, 1312], [5349, 2801], [5384.3, 2816.8]],
+        tunnelRail: [[4211.0, -3841.9], [7091, -2854], [7425, -2688], [7590, -2561], [7630.8, -2507.7]]
       };
       const NS = ' vector-effect="non-scaling-stroke"';
       const line = (P, stroke, w, extra) => '<polyline class="xing" points="' + pts(P) + '" fill="none" stroke="' + stroke + '" stroke-width="' + w + '" stroke-linecap="round" stroke-linejoin="round"' + NS + (extra || '') + '/>';
@@ -244,7 +244,7 @@
 
       // lakes & hills
       S.push(mapLabel(7900, 4350, '沙 湖', 560, 'rgba(38,92,132,0.88)', 0, 'geo-label water-label', 700));
-      S.push('<text class="geo-label water-label east-lake" x="10400" y="2300" text-anchor="middle" font-family="Noto Serif CJK SC, Songti SC, serif" font-weight="700" font-size="620" fill="rgba(38,92,132,0.88)" stroke="rgba(255,255,255,0.75)" stroke-width="110" stroke-linejoin="round" paint-order="stroke" data-size="620" data-px="15"><tspan x="10400" dy="-0.1em">东</tspan><tspan x="10400" dy="1.15em">湖</tspan></text>');
+      S.push('<text class="geo-label water-label east-lake" x="12600" y="4700" text-anchor="middle" font-family="Noto Serif CJK SC, Songti SC, serif" font-weight="700" font-size="620" fill="rgba(38,92,132,0.88)" stroke="rgba(255,255,255,0.75)" stroke-width="110" stroke-linejoin="round" paint-order="stroke" data-size="620" data-px="15"><tspan x="12600" dy="-0.1em">东</tspan><tspan x="12600" dy="1.15em">湖</tspan></text>');
       S.push(mapLabel(-9200, 5900, '月 湖', 420, 'rgba(38,92,132,0.86)', 0, 'geo-label water-label', 700));
       S.push(mapLabel(-5100, 7380, '龟 山', 330, 'rgba(96,104,70,0.85)', 0, 'geo-label hill-label', 600));
       S.push(mapLabel(2700, 10600, '蛇 山', 330, 'rgba(96,104,70,0.85)', 0, 'geo-label hill-label', 600));
