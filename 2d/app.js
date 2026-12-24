@@ -145,6 +145,7 @@
       // resample a polyline every `step` map units, returning points with unit tangent + normal
       const resample = (P, step) => {
         const out = []; let acc = 0;
+        if (!(step > 0) || !isFinite(step)) step = 120; // v11.2: never loop with a non-positive step
         for (let i = 1; i < P.length; i++) {
           const [x1, z1] = P[i - 1], [x2, z2] = P[i];
           const L = Math.hypot(x2 - x1, z2 - z1); if (!L) continue;
@@ -1423,9 +1424,12 @@
   function animateTo(target, ms) {
     if (anim) cancelAnimationFrame(anim);
     const from = { ...view }; const t0 = performance.now();
+    // v11.2: a rAF callback can carry the frame-start timestamp, which may be EARLIER than t0 when animateTo()
+    // is called from a timer/task after that frame began. Negative progress made the cubic ease extrapolate
+    // backwards (view.s < 0), and resample() with a negative step never terminated -> frozen tab. Clamp to [0, 1].
     const ease = t => 1 - Math.pow(1 - t, 3);
     const step = now => {
-      const t = Math.min(1, (now - t0) / (ms || 600)); const k = ease(t);
+      const t = Math.max(0, Math.min(1, (now - t0) / (ms || 600))); const k = ease(t);
       view.s = from.s + (target.s - from.s) * k;
       view.x = from.x + (target.x - from.x) * k;
       view.y = from.y + (target.y - from.y) * k;
@@ -1663,6 +1667,7 @@
   function setRoute(routeId, opts) {
     if (routeId !== 'all') dismissCTA();
     activeRoute = routeId;
+    if (routeId !== 'r1') clearCtaFocus();
     computeRouteLayout(routeId);
     forced.clear();
     document.querySelectorAll('.pill').forEach(p => p.classList.toggle('active', p.dataset.route === routeId));
@@ -1791,6 +1796,7 @@
   }
   let lastCardOpen = 0;
   function openCard(id, opts) {
+    if (id !== '01' || activeRoute !== 'r1') clearCtaFocus();
     dismissCTA();
     lastCardOpen = performance.now();
     if (!dir.hidden) hideSheet(dir);
@@ -1907,6 +1913,27 @@
     panel.addEventListener('pointerdown', ev => ev.stopPropagation());
   })();
 
+  // v11.2: CTA guides on the map — switch to r1, glide to 01 + the start of the riverside walk toward 02,
+  // highlight 01 with a pulse ring; the detail card opens only when the user taps a building.
+  function startFromJianghanGuan() {
+    if (!card.hidden || !dir.hidden) closeSheets();
+    setRoute('r1', { fit: false });
+    currentId = null;
+    for (const b of B) markerEls[b.id].classList.remove('selected');
+    const a = byId['01'].pos, c = byId['02'].pos;
+    const mx = (a[0] + c[0]) / 2, mz = (a[1] + c[1]) / 2;
+    const { w, h } = vpSize();
+    const s = Math.min(MAX_S, Math.max(view.s, homeView.s * (isDesktop() ? 2.4 : 2.8)));
+    const vx = isDesktop() ? (w - 460) / 2 : w / 2;
+    const vy = h * (isDesktop() ? 0.52 : 0.46);
+    animateTo({ s, x: vx - (mx - WX0) * U * s, y: vy - (mz - WZ0) * U * s }, 900);
+    const el = markerEls['01'];
+    el.classList.add('cta-focus');
+    el.classList.remove('pulse');
+    setTimeout(() => { void el.offsetWidth; el.classList.add('pulse'); }, 700);
+  }
+  function clearCtaFocus() { const el = markerEls['01']; if (el) el.classList.remove('cta-focus'); }
+
   // ================= v11: entry CTA =================
   const cta = document.getElementById('cta-start');
   let ctaGone = false;
@@ -1925,8 +1952,7 @@
       ev.stopPropagation();
       dismissCTA();
       if (!card.hidden || !dir.hidden) closeSheets();
-      setRoute('r1', { fit: false });
-      openCard('01');
+      startFromJianghanGuan();
     });
   }
 
