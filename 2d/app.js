@@ -1,8 +1,8 @@
-/* 武汉近代历史建筑 · 80处全城手绘漫游地图 */
+/* 武汉近代历史建筑 · 91处全城手绘漫游地图 */
 (function () {
   'use strict';
   const GEO = window.GEO80, ROUTES = window.ROUTES, ROUTE_ORDER = window.ROUTE_ORDER, B = window.BUILDINGS;
-  const LANDMARKS = new Set(window.OVERVIEW_LANDMARKS || ['01', '04', '12', '19', '29', '33', '41', '56', '70', '72', '78', '80']);
+  const LANDMARKS = new Set(window.OVERVIEW_LANDMARKS || ['01', '04', '12', '19', '29', '33', '41', '56', '70', '72', '78', '80', '81', '86']);
   const ZONES = window.ZONES;
   const zoneColor = b => (ZONES[b.zone] || {}).color || ROUTES[b.route].color;
   const byId = Object.fromEntries(B.map(b => [b.id, b]));
@@ -458,7 +458,7 @@
   function bankConstraints(id) {
     const n = +id;
     if (n <= 71) return [[Y_WEST, -1, id === '15' ? 40 : 110], [HAN_NORTH, -1, 110]];
-    if (n <= 78) return [[Y_EAST, -1, 110]];
+    if (n <= 78 || (n >= 81 && n <= 88)) return [[Y_EAST, -1, 110]]; // v9: 81–88 are Wuchang riverfront / Dufu Di / Shouyi
     return [[HAN_SOUTH, -1, 80], [Y_WEST, -1, 30]];
   }
   // returns corrected point if p violates id's land region, else null
@@ -574,10 +574,123 @@
     }
     drawRoutePath(activeRoute);
     clearLeaders();
+    declutterRouteBadges();
+  }
+  // v9: in a route view, buildings a few dozen metres apart (e.g. 82/83/84 on 都府堤) can pile up when the
+  // route also spans a far stop (86). Their number badges then hide under a neighbour and cannot be tapped.
+  // Buildings and drawings stay where they are; only a covered number badge is copied to a free spot nearby
+  // (in a layer above all drawings) and joined to its drawing by a short thin leader.
+  let calloutLayer = null;
+  function clearBadgeCallouts() {
+    if (calloutLayer) calloutLayer.innerHTML = '';
+    for (const b of B) markerEls[b.id].classList.remove('badge-moved');
+  }
+  function badgeOwnFrac(m, bd) {
+    const r = bd.getBoundingClientRect();
+    if (!r.width) return 1;
+    let own = 0, n = 0;
+    for (let i = 1; i <= 4; i++) for (let j = 1; j <= 4; j++) {
+      const e = document.elementFromPoint(r.left + r.width * i / 5, r.top + r.height * j / 5);
+      n++;
+      if (e && (e.closest('.marker') === m || (e.closest('.callout-badge') && e.closest('.callout-badge').dataset.id === m.dataset.id))) own++;
+    }
+    return own / n;
+  }
+  function declutterRouteBadges() {
+    clearBadgeCallouts();
+    if (activeRoute === 'all') return;
+    if (!['r6', 'r7', 'r8'].includes(activeRoute)) return; // v9: only the routes changed in v9 (older routes keep their v8 look)
+    const ids = ROUTES[activeRoute].order;
+    const arts = ids.map(id => markerEls[id]).filter(m => m && m.classList.contains('as-art') && !m.classList.contains('dim'));
+    if (arts.length < 2) return;
+    const needy = arts.filter(m => badgeOwnFrac(m, m.querySelector('.badge')) < 0.6)
+      .sort((a, b) => badgeOwnFrac(a, a.querySelector('.badge')) - badgeOwnFrac(b, b.querySelector('.badge')));
+    if (!needy.length) return;
+    if (!calloutLayer) {
+      calloutLayer = document.createElement('div');
+      calloutLayer.id = 'callouts';
+      world.appendChild(calloutLayer);
+    }
+    const wr = world.getBoundingClientRect();
+    const vr = viewport.getBoundingClientRect();
+    const ui = [];
+    for (const sel of ['.zone-legend', '#route-caption', '#zoom-ctl', '.bottom-bar', '#btn-dir', '.topbar', 'header']) {
+      document.querySelectorAll(sel).forEach(e => { const r = e.getBoundingClientRect(); if (r.width && r.height && !e.hidden && getComputedStyle(e).display !== 'none') ui.push(r); });
+    }
+    const obstacles = [];
+    for (const m of document.querySelectorAll('.marker')) {
+      if (m.classList.contains('dim') || m.classList.contains('pin-hide')) continue;
+      for (const sel of ['.badge', '.label', '.pin']) {
+        const e = m.querySelector(sel); if (!e) continue;
+        const r = e.getBoundingClientRect(); if (r.width && r.height && getComputedStyle(e).visibility !== 'hidden') obstacles.push({ r, m, kind: sel });
+      }
+    }
+    const overlaps = (a, b, pad) => a.left < b.right + pad && a.right > b.left - pad && a.top < b.bottom + pad && a.bottom > b.top - pad;
+    const svgNS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(svgNS, 'svg');
+    svg.setAttribute('class', 'callout-lines');
+    calloutLayer.appendChild(svg);
+    for (const m of needy) {
+      const bd = m.querySelector('.badge');
+      const r0 = bd.getBoundingClientRect();
+      const w = r0.width, h = r0.height;
+      const cx0 = r0.left + w / 2, cy0 = r0.top + h / 2;
+      let best = null;
+      for (const rad of [22, 28, 34, 42, 50, 60]) {
+        for (let k = 0; k < 24; k++) {
+          const ang = (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 12) + Math.PI / 2; // start downward, fan out
+          const cx = cx0 + Math.cos(ang) * rad, cy = cy0 + Math.sin(ang) * rad;
+          const box = { left: cx - w / 2, right: cx + w / 2, top: cy - h / 2, bottom: cy + h / 2 };
+          if (box.left < vr.left + 4 || box.right > vr.right - 4 || box.top < vr.top + 4 || box.bottom > vr.bottom - 4) continue;
+          if (ui.some(u => overlaps(box, u, 2))) continue;
+          let bad = false;
+          for (const o of obstacles) {
+            if (o.m === m && o.kind === '.badge') continue;
+            if (overlaps(box, o.r, 3)) { bad = true; break; }
+          }
+          if (bad) continue;
+          // the leader must not run across another badge (badges piled on the source badge are ignored:
+          // the leader inevitably leaves through them)
+          for (const o of obstacles) {
+            if (o.kind !== '.badge' || o.m === m) continue;
+            if (Math.hypot((o.r.left + o.r.right) / 2 - cx0, (o.r.top + o.r.bottom) / 2 - cy0) < w * 1.1) continue;
+            const ox = (o.r.left + o.r.right) / 2, oy = (o.r.top + o.r.bottom) / 2;
+            const vx = cx - cx0, vy = cy - cy0, L2 = vx * vx + vy * vy;
+            let t = ((ox - cx0) * vx + (oy - cy0) * vy) / L2; t = Math.max(0, Math.min(1, t));
+            if (Math.hypot(cx0 + vx * t - ox, cy0 + vy * t - oy) < w * 0.55) { bad = true; break; }
+          }
+          if (bad) continue;
+          best = { cx, cy };
+          break;
+        }
+        if (best) break;
+      }
+      if (!best) continue;
+      m.classList.add('badge-moved');
+      const cb = document.createElement('button');
+      cb.type = 'button';
+      cb.className = 'callout-badge';
+      cb.dataset.id = m.dataset.id;
+      cb.textContent = m.dataset.id;
+      cb.style.setProperty('--c', getComputedStyle(m).getPropertyValue('--c'));
+      cb.style.width = w + 'px'; cb.style.height = h + 'px';
+      cb.style.fontSize = getComputedStyle(bd).fontSize;
+      cb.style.left = (best.cx - wr.left) + 'px'; cb.style.top = (best.cy - wr.top) + 'px';
+      cb.setAttribute('aria-label', m.getAttribute('aria-label'));
+      cb.addEventListener('click', ev => { ev.stopPropagation(); openCard(m.dataset.id); });
+      const ln = document.createElementNS(svgNS, 'line');
+      const vx = best.cx - cx0, vy = best.cy - cy0, L = Math.hypot(vx, vy);
+      const trim0 = Math.min(L * 0.3, 6), trim1 = Math.min(L * 0.45, w * 0.55);
+      ln.setAttribute('x1', cx0 - wr.left + vx / L * trim0); ln.setAttribute('y1', cy0 - wr.top + vy / L * trim0);
+      ln.setAttribute('x2', best.cx - wr.left - vx / L * trim1); ln.setAttribute('y2', best.cy - wr.top - vy / L * trim1);
+      svg.appendChild(ln);
+      calloutLayer.appendChild(cb);
+      obstacles.push({ r: { left: best.cx - w / 2, right: best.cx + w / 2, top: best.cy - h / 2, bottom: best.cy + h / 2 }, m, kind: '.badge' });
+    }
   }
 
   function resolveLabels() {
-    if (activeRoute === 'all') { resolveAllMode(); return; }
+    if (activeRoute === 'all') { clearBadgeCallouts(); resolveAllMode(); return; }
     if (activeRoute !== 'all') { resolveRouteMode(); return; }
     for (const b of B) {
       const el = markerEls[b.id];
@@ -1177,6 +1290,7 @@
       moved = false; captured = false; multiTouch = false;
       gestureStart = { x: e.clientX, y: e.clientY };
       gestureMarker = e.target.closest ? e.target.closest('.marker') : null;
+      if (!gestureMarker && e.target.closest) gestureMarker = e.target.closest('.callout-badge');
       if (!gestureMarker) gestureMarker = hitMarkerAt(e.clientX, e.clientY);
     }
     if (pointers.size === 2) { multiTouch = true; moved = true; const [a, b] = [...pointers.values()]; lastPinch = { d: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 }; }
@@ -1267,7 +1381,7 @@
   const caption = document.getElementById('route-caption');
   function buildPills() {
     const nav = document.getElementById('routes');
-    let html = '<button class="pill active" data-route="all"><span class="dot dot-all"></span>全部 <em>(80)</em></button>';
+    let html = '<button class="pill active" data-route="all"><span class="dot dot-all"></span>全部 <em>(91)</em></button>';
     for (const rid of ROUTE_ORDER) {
       const r = ROUTES[rid];
       html += '<button class="pill" data-route="' + rid + '"><span class="dot" style="background:' + r.color + '"></span>' + esc(r.short) + ' <em>' + r.order.length + '</em></button>';
@@ -1358,6 +1472,7 @@
     const pad = homePad();
     pad.t += isDesktop() ? 70 : 64;   // room for illustrations above anchor + banner
     pad.l += isDesktop() ? 40 : 34; pad.r += isDesktop() ? 40 : 34;
+    pad.r += isDesktop() ? 0 : 22; // v9: r7 now reaches the riverfront ore dock (79); keep its wide drawing inside the right edge
     pad.b += isDesktop() ? 26 : 64; // v8: room for the zone legend + bottom buttons
     if (!card.hidden && !isDesktop()) pad.b = Math.max(pad.b, vpSize().h * 0.5);
     return pad;
