@@ -334,6 +334,7 @@
     const routeMode = activeRoute !== 'all';
     document.body.classList.toggle('detail', activeRoute === 'all');
     document.body.classList.toggle('route-focus', routeMode);
+    if (routeMode) { document.body.classList.remove('poster'); for (const b of B) markerEls[b.id].classList.remove('poster-off'); }
     document.body.dataset.route = activeRoute;
     document.body.classList.remove('overview');
     for (const b of B) {
@@ -482,6 +483,7 @@
     }
   }
   function applyTransform() {
+    updateCTAByZoom();
     clampPan();
     // v8: translate only. Scaling #world made Chromium stretch a cached bitmap (blurry, esp. while dragging).
     const dpr = window.devicePixelRatio || 1;
@@ -1262,6 +1264,14 @@
         if (check()) { el.classList.remove('lbl-above'); el.classList.add('lbl-hide'); }
       }
     }
+    // v11: clean poster overview — in 全部 mode at overview zoom (< 1.35x home) hide every dot that is not a
+    // curated landmark; zooming in past 1.35x (or picking a route) reveals all 92 through the normal LOD tiers.
+    const poster = !!(homeView && view.s < homeView.s * 1.35);
+    document.body.classList.toggle('poster', poster);
+    for (const b of B) {
+      const el = markerEls[b.id];
+      el.classList.toggle('poster-off', poster && !expanded.has(b.id) && b.id !== currentId && !forced.has(b.id));
+    }
     if (window.innerWidth <= 480 && homeView && view.s < homeView.s * 1.6 && expanded.has('81')) {
       const e81 = markerEls['81']; e81.classList.remove('lbl-above'); e81.classList.add('lbl-hide');
       const e01 = markerEls['01']; if (e01) e01.classList.remove('lbl-hide', 'lbl-above');
@@ -1653,6 +1663,7 @@
     if (animated) animateTo(target, 650); else { Object.assign(view, target); apply(); }
   }
   function setRoute(routeId, opts) {
+    if (routeId !== 'all') dismissCTA();
     activeRoute = routeId;
     computeRouteLayout(routeId);
     forced.clear();
@@ -1687,6 +1698,55 @@
     if (currentId) return ROUTES[byId[currentId].route].order;
     return ALL_ORDER;
   }
+  // v11: optional "阅读完整文章" link — building.articleUrl, else SITE_CONFIG.articleUrl; nothing rendered if empty
+  function articleLinkHTML(b) {
+    const cfg = window.SITE_CONFIG || {};
+    const url = String(b.articleUrl || cfg.articleUrl || '').trim();
+    if (!url || !/^(https?:)?\/\//i.test(url) && !/^\.\//.test(url)) return '';
+    return '<a class="article-link" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">阅读完整文章 ↗</a>';
+  }
+  // v11: walking minutes between two stops from true positions (≈1.3 map units per metre in the warped centre, ~75 m/min)
+  function walkMinutes(a, c) {
+    const p = byId[a].pos, q = byId[c].pos;
+    const m = Math.hypot(p[0] - q[0], p[1] - q[1]) / 1.3;
+    return Math.max(1, Math.round(m / 75));
+  }
+  // v11: next stop along the route's walking sequence; at the end of a route, hop to the next route's first stop
+  // orient the geometric walking sequence so it starts from the route's declared first stop side
+  function orientedWalk(rid) {
+    const w = computeWalkOrder(rid).slice();
+    const first = ROUTES[rid].order[0];
+    if (w[w.length - 1] === first) w.reverse();
+    return w;
+  }
+  function nextStopInfo(id) {
+    const b = byId[id];
+    const rid = (activeRoute !== 'all' && ROUTES[activeRoute].order.includes(id)) ? activeRoute : b.route;
+    const walk = orientedWalk(rid);
+    const i = walk.indexOf(id);
+    if (i >= 0 && i < walk.length - 1) return { kind: 'next', route: rid, from: id, id: walk[i + 1] };
+    const ri = ROUTE_ORDER.indexOf(rid);
+    const nr = ROUTE_ORDER[(ri + 1) % ROUTE_ORDER.length];
+    return { kind: 'route', route: nr, from: id, id: ROUTES[nr].order[0] };
+  }
+  function nextStopHTML(id) {
+    const n = nextStopInfo(id), t = byId[n.id];
+    const head = n.kind === 'next'
+      ? '下一站 · 步行约 ' + walkMinutes(n.from, n.id) + ' 分钟'
+      : '开启下一条路线 · ' + esc(ROUTES[n.route].short) + ' →';
+    return '<button type="button" class="next-card" data-next="' + n.id + '" data-route="' + n.route + '" style="--c:' + ROUTES[n.route].color + '">' +
+      '<span class="nc-k">' + head + '</span>' +
+      '<span class="nc-t"><b>' + t.id + '</b>' + esc(t.name) + '<i>›</i></span>' +
+      (t.hook ? '<span class="nc-h">' + esc(t.hook) + '</span>' : '') +
+      '</button>';
+  }
+  cardScroll.addEventListener('click', e => {
+    const btn = e.target.closest('.next-card'); if (!btn) return;
+    const nid = btn.dataset.next, rid = btn.dataset.route;
+    if (activeRoute !== rid) setRoute(rid, { fit: false });
+    openCard(nid);
+  });
+
   function renderCard(id) {
     const b = byId[id], r = ROUTES[b.route];
     card.style.setProperty('--c', zoneColor(b));
@@ -1695,13 +1755,16 @@
       '<div class="tags"><span class="zone-tag" style="--z:' + zoneColor(b) + '"><i></i>' + esc((ZONES[b.zone] || {}).name || '') + '</span><span class="route-tag">' + esc(r.short) + ' · 第 ' + (r.order.indexOf(id) + 1) + ' 站</span><span class="level-tag">' + esc(b.level) + '</span></div>' +
       '<h2 id="card-title"><span class="no">' + b.id + '</span>' + esc(b.name) + '</h2>' +
       '<p class="en">' + esc(b.district) + '</p>' +
+      (b.hook ? '<blockquote class="hook" style="--z:' + zoneColor(b) + '">' + esc(b.hook) + '</blockquote>' : '') +
       '<div class="chips">' +
         '<span class="chip"><small>年代</small><span>' + esc(b.year) + '</span></span>' +
         '<span class="chip"><small>类型 · 风格</small><span>' + esc(b.style) + '</span></span>' +
         '<span class="chip wide"><small>地址</small><span>' + esc(b.addr) + '</span></span>' +
       '</div>' +
       '<div class="sec"><h3>前世今生</h3><p>' + esc(b.history) + '</p></div>' +
-      (b.fun ? '<div class="fun"><h3>趣历史</h3><p>' + esc(b.fun) + '</p></div>' : '');
+      (b.fun ? '<div class="fun"><h3>趣历史</h3><p>' + esc(b.fun) + '</p></div>' : '') +
+      articleLinkHTML(b) +
+      nextStopHTML(id);
     cardScroll.scrollTop = 0;
     const list = navList();
     const i = list.indexOf(id);
@@ -1730,6 +1793,7 @@
   }
   let lastCardOpen = 0;
   function openCard(id, opts) {
+    dismissCTA();
     lastCardOpen = performance.now();
     if (!dir.hidden) hideSheet(dir);
     currentId = id;
@@ -1810,6 +1874,7 @@
   }
   dirQ.addEventListener('input', () => buildDir(dirQ.value));
   document.getElementById('btn-dir').addEventListener('click', () => {
+    dismissCTA();
     if (!card.hidden) hideSheet(card);
     buildDir(dirQ.value);
     showSheet(dir);
@@ -1834,6 +1899,7 @@
     });
     const panel = document.getElementById('zone-legend');
     const tg = document.getElementById('zl-toggle');
+    if (window.innerWidth <= 480) { panel.classList.add('collapsed'); tg.setAttribute('aria-expanded', 'false'); tg.textContent = '图例'; }
     tg.addEventListener('click', ev => {
       ev.stopPropagation();
       const collapsed = panel.classList.toggle('collapsed');
@@ -1842,6 +1908,29 @@
     });
     panel.addEventListener('pointerdown', ev => ev.stopPropagation());
   })();
+
+  // ================= v11: entry CTA =================
+  const cta = document.getElementById('cta-start');
+  let ctaGone = false;
+  function dismissCTA() {
+    if (!cta || ctaGone) return;
+    ctaGone = true;
+    cta.classList.add('gone');
+    setTimeout(() => { cta.hidden = true; }, 420);
+  }
+  function updateCTAByZoom() {
+    if (cta && !ctaGone && homeView && view.s >= homeView.s * 1.35) dismissCTA();
+  }
+  if (cta) {
+    cta.addEventListener('pointerdown', ev => ev.stopPropagation());
+    cta.addEventListener('click', ev => {
+      ev.stopPropagation();
+      dismissCTA();
+      if (!card.hidden || !dir.hidden) closeSheets();
+      setRoute('r1', { fit: false });
+      openCard('01');
+    });
+  }
 
   // ================= init =================
   drawBase();
