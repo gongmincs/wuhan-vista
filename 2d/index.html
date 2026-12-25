@@ -33,10 +33,18 @@
           <p>WUHAN THREE TOWNS · 92 HISTORIC BUILDINGS</p>
         </div>
       </div>
+      <div class="bar-actions">
+      <div class="view-switch" id="view-switch" role="tablist" aria-label="视图切换">
+        <button type="button" role="tab" data-view="map" class="active" aria-selected="true">
+          <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6 9 4Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 4v14M15 6v14" stroke="currentColor" stroke-width="1.6"/></svg><span>地图</span></button>
+        <button type="button" role="tab" data-view="gallery" aria-selected="false">
+          <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span>图鉴</span></button>
+      </div>
       <a class="link-3d" href="../?block=bagong" title="查看 3D 巴公街区">
         <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M12 2.8 20.5 7.3v9.4L12 21.2 3.5 16.7V7.3Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M3.5 7.3 12 12l8.5-4.7M12 12v9.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
         <span>3D 巴公街区</span>
       </a>
+      </div>
     </div>
     <nav class="routes" id="routes" aria-label="步行路线"></nav>
   </header>
@@ -71,6 +79,45 @@
     <div id="hint" class="hint">拖动 · 缩放 · 点击建筑看故事</div>
   </main>
 
+
+  <section id="gallery" class="gallery" aria-label="武汉近代历史建筑图鉴" hidden>
+    <div class="gal-inner">
+      <header class="gal-hero">
+        <div class="gal-spine" aria-hidden="true"><span>武汉历史建筑地图</span><small>三镇图鉴</small></div>
+        <div class="gal-hero-main">
+          <p class="gal-kicker">WUHAN HISTORICAL BUILDINGS · ATLAS</p>
+          <h2 id="gal-title">武汉近代历史建筑图鉴</h2>
+          <p class="gal-sub">汉口 · 武昌 · 汉阳 <b>92</b> 处百年建筑钢笔手绘，点击卡片查看实景与故事</p>
+          <div class="gal-legend" aria-label="三镇图例">
+            <span class="gl-item" data-town="hankou"><i></i>汉口区域</span>
+            <span class="gl-item" data-town="wuchang"><i></i>武昌区域</span>
+            <span class="gl-item" data-town="hanyang"><i></i>汉阳区域</span>
+            <span class="gl-item gl-photo"><svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M4 8h3l1.6-2h6.8L17 8h3v11H4Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="13" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>有实景照</span>
+          </div>
+        </div>
+      </header>
+      <div class="gal-filters">
+        <div class="gal-towns" id="gal-towns" role="group" aria-label="按三镇筛选">
+          <button type="button" data-town="all" class="active">全部 <em>92</em></button>
+          <button type="button" data-town="hankou">汉口 <em></em></button>
+          <button type="button" data-town="wuchang">武昌 <em></em></button>
+          <button type="button" data-town="hanyang">汉阳 <em></em></button>
+        </div>
+        <div class="gal-routes" id="gal-routes" role="group" aria-label="按步行路线筛选"></div>
+      </div>
+      <p class="gal-count" id="gal-count" aria-live="polite"></p>
+      <div class="gal-grid" id="gal-grid"></div>
+      <section class="gal-routes-box" aria-labelledby="gal-routes-title">
+        <div class="grb-head">
+          <h3 id="gal-routes-title">推荐参观路线 <small>8 CITYWALK ROUTES · 8 条步行线</small></h3>
+          <p>点路线名筛选该线建筑，点「地图漫游」回到地图沿路线逛</p>
+        </div>
+        <div class="grb-list" id="grb-list"></div>
+      </section>
+      <footer class="gal-foot">武汉近代历史建筑 · 手绘漫游地图 <span>钢笔手绘 · 实景对照</span></footer>
+    </div>
+  </section>
+
   <div id="backdrop" class="backdrop" hidden></div>
 
   <section id="card" class="sheet card" role="dialog" aria-modal="true" aria-labelledby="card-title" hidden>
@@ -94,6 +141,11 @@
     </div>
     <div class="dir-scroll" id="dir-scroll"></div>
   </section>
+
+  <div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-label="实景照片放大查看" hidden>
+    <button type="button" class="lb-close" aria-label="关闭大图">×</button>
+    <figure class="lb-fig"><img id="lb-img" alt="" decoding="async"><figcaption id="lb-cap"></figcaption></figure>
+  </div>
 </div>
 <script src="./geo80.js"></script>
 <script src="./data.js"></script>
