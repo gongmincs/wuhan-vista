@@ -27,6 +27,148 @@
   const pts = arr => arr.map(p => p[0] + ',' + p[1]).join(' ');
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const isDesktop = () => window.innerWidth >= 900;
+  // ================= v14: i18n (zh / en) =================
+  const EN_DICT = window.I18N_EN || { meta: {}, ui: {}, towns: {}, zones: {}, map: {}, routes: {}, buildings: {} };
+  const ZH_META = {
+    title: '武汉近代历史建筑漫游 · 92处全城手绘地图',
+    brandTitle: '武汉近代历史建筑漫游',
+    brandSub: 'WUHAN MODERN HISTORIC ARCHITECTURE WALK'
+  };
+  const ZH_UI = {
+    viewSwitchAria: '视图切换',
+    navMap: '地图',
+    navGallery: '图鉴',
+    link3d: '3D 巴公街区',
+    link3dTitle: '查看 3D 巴公街区',
+    routesAria: '步行路线',
+    viewportAria: '手绘地图，可拖动和缩放',
+    allRoute: '全部',
+    legendAria: '分区图例',
+    legendTitle: '分区图例',
+    legendHide: '收起',
+    legendShow: '图例',
+    legendHideAria: '收起图例',
+    legendHankou: '汉口',
+    legendWcHy: '武昌/汉阳',
+    legendZones: {
+      uk: '英', ru: '俄', fr: '法', de: '德', jp: '日', hk: '华界',
+      wc_shouyi: '首义', wc_binjiang: '滨江', wc_tanhualin: '昙华林', wc_whu: '武大', hy: '汉阳'
+    },
+    btnDir: '目录',
+    ctaMain: '从江汉关开始逛',
+    ctaSub: '8 条手绘步行线 · 92 处百年建筑',
+    zoomInAria: '放大',
+    zoomOutAria: '缩小',
+    zoomReset: '复位',
+    zoomResetAria: '复位',
+    hint: '拖动 · 缩放 · 点击建筑看故事',
+    routeCaption: '{count} 处 · 约 {km} km · 步行 {min} 分钟',
+    articleLink: '阅读完整文章 ↗',
+    nextStopWalk: '下一站 · 步行约 {min} 分钟',
+    nextStopRoute: '开启下一条路线 · {short} →',
+    photoCaptionSuffix: ' · 实景照片',
+    stopPos: '{short} · 第 {n} 站',
+    chipYear: '年代',
+    chipStyle: '类型 · 风格',
+    chipAddr: '地址',
+    secHistory: '前世今生',
+    secFun: '趣历史',
+    prevStop: '‹ 上一站',
+    nextStop: '下一站 ›',
+    closeAria: '关闭',
+    showOnMap: '在地图中查看',
+    photoTag: '实景',
+    photoFigcap: '建筑实景',
+    drawFigcap: '钢笔手绘',
+    duoAria: '展示方式',
+    modeCompare: '对照',
+    modePhoto: '实景',
+    modeDraw: '手绘',
+    zoomPhotoAria: '放大查看{name}实景照片',
+    altSketch: '{name} 钢笔线稿',
+    altPhoto: '{name} 实景照片',
+    dirTitle: '建筑目录',
+    dirSub: '8 条真实步行线 · 汉口 · 武昌 · 汉阳 92 处',
+    dirPlaceholder: '搜索编号、建筑名或街道，如 29 / 巴公 / 洞庭街',
+    dirGroupMeta: '{range} · {count} 处 · 约 {km} km · {min} 分钟',
+    dirEmpty: '没有找到“{q}”，试试编号（如 29）、建筑名（如 巴公）或街道（如 洞庭街）。',
+    galAria: '武汉近代历史建筑漫游 · 图鉴',
+    galSpineMain: '武汉近代历史建筑漫游',
+    galSpineSub: '三镇图鉴',
+    galKicker: 'WUHAN MODERN HISTORIC ARCHITECTURE · ATLAS',
+    galTitle: '武汉近代历史建筑漫游 · 图鉴',
+    galSub: '汉口 · 武昌 · 汉阳 <b>92</b> 处百年建筑钢笔手绘，点击卡片查看实景与故事',
+    galLegendAria: '三镇图例',
+    galLegendHankou: '汉口区域',
+    galLegendWuchang: '武昌区域',
+    galLegendHanyang: '汉阳区域',
+    galLegendPhoto: '有实景照',
+    galTownsAria: '按三镇筛选',
+    galRoutesAria: '按步行路线筛选',
+    galAll: '全部',
+    galAllRoutes: '全部路线',
+    galCardPhotoTitle: '有实景照',
+    galCardPhotoTag: '实景',
+    galCountPrefixAll: '全部 · ',
+    galCountSuffix: '{n} 处建筑',
+    galRoutesTitle: '推荐参观路线',
+    galRoutesTitleSub: '8 CITYWALK ROUTES · 8 条步行线',
+    galRoutesSub: '点路线名筛选该线建筑，点「地图漫游」回到地图沿路线逛',
+    galRouteMeta: '{count} 处 · 约 {km} km · {min} 分钟',
+    galRouteGo: '地图漫游 ›',
+    galFootMain: '武汉近代历史建筑漫游',
+    galFootSub: '钢笔手绘 · 实景对照',
+    lightboxAria: '实景照片放大查看',
+    lightboxCloseAria: '关闭大图'
+  };
+  const LANG_STORAGE_KEY = 'wuhan_arch_lang';
+  function detectInitialLang() {
+    try {
+      const q = new URLSearchParams(location.search).get('lang');
+      if (q === 'en' || q === 'zh') {
+        try { localStorage.setItem(LANG_STORAGE_KEY, q); } catch (e) {}
+        return q;
+      }
+      const saved = localStorage.getItem(LANG_STORAGE_KEY);
+      if (saved === 'en' || saved === 'zh') return saved;
+    } catch (e) {}
+    return 'zh';
+  }
+  let lang = detectInitialLang();
+  function t(key, vars) {
+    const dict = lang === 'en' ? (EN_DICT.ui || {}) : ZH_UI;
+    let s = dict[key] !== undefined ? dict[key] : ZH_UI[key];
+    if (vars && typeof s === 'string') {
+      for (const k of Object.keys(vars)) s = s.split('{' + k + '}').join(String(vars[k]));
+    }
+    return s;
+  }
+  function metaVal(key) {
+    return lang === 'en' ? ((EN_DICT.meta && EN_DICT.meta[key]) || ZH_META[key]) : ZH_META[key];
+  }
+  function mapText(key, zhFallback) {
+    return lang === 'en' ? ((EN_DICT.map && EN_DICT.map[key]) || zhFallback) : zhFallback;
+  }
+  function rShort(r) {
+    if (!r) return '';
+    return lang === 'en' && EN_DICT.routes && EN_DICT.routes[r.id] ? EN_DICT.routes[r.id].short : r.short;
+  }
+  function rName(r) {
+    if (!r) return '';
+    return lang === 'en' && EN_DICT.routes && EN_DICT.routes[r.id] ? EN_DICT.routes[r.id].name : r.name;
+  }
+  function zName(zk) {
+    if (lang === 'en' && EN_DICT.zones && EN_DICT.zones[zk]) return EN_DICT.zones[zk];
+    return (ZONES[zk] || {}).name || '';
+  }
+  function bField(b, field) {
+    if (!b) return '';
+    if (lang === 'en' && EN_DICT.buildings && EN_DICT.buildings[b.id] && EN_DICT.buildings[b.id][field] !== undefined) {
+      return EN_DICT.buildings[b.id][field];
+    }
+    return b[field] || '';
+  }
+
 
   // ================= river geometry =================
   const YANGTZE = GEO.water[0].pts;
@@ -89,30 +231,39 @@
     }
 
     // watermarks
-    const wm = (x, z, en, zh, size, fill, rot) =>
-      '<g transform="translate(' + x + ' ' + z + ') rotate(' + (rot || 0) + ')" text-anchor="middle" fill="' + fill + '" font-family="Noto Serif CJK SC, Songti SC, serif">' +
-      (en ? '<text y="0" font-size="' + size * 0.6 + '" letter-spacing="' + size * 0.16 + '" font-weight="700">' + en + '</text>' : '') +
-      '<text y="' + (en ? size * 1.05 : 0) + '" font-size="' + size + '" letter-spacing="' + size * 0.22 + '" font-weight="700">' + zh + '</text></g>';
-    S.push(wm(-3600, -5600, 'HANKOU', '汉 口', 1350, 'rgba(110,145,168,0.45)', 0));
-    S.push(wm(7200, 7600, 'WUCHANG', '武 昌', 1300, 'rgba(100,145,125,0.48)', 0));
-    S.push(wm(-5600, 9000, 'HANYANG', '汉 阳', 1200, 'rgba(150,132,104,0.50)', 0));
-    S.push(wm(4900, 900, 'THE YANGTZE RIVER', '长　江', 380, 'rgba(255,255,255,0.78)', 64));
-    S.push(wm(-3600, 4550, 'HAN RIVER', '汉 江', 300, 'rgba(255,255,255,0.78)', 4));
+    const wm = (x, z, en, zh, size, fill, rot) => {
+      if (lang === 'en') {
+        return '<g transform="translate(' + x + ' ' + z + ') rotate(' + (rot || 0) + ')" text-anchor="middle" fill="' + fill + '" font-family="Georgia, Times New Roman, serif">' +
+          '<text y="' + (size * 0.35) + '" font-size="' + (size * 0.72) + '" letter-spacing="' + (size * 0.14) + '" font-weight="700">' + en + '</text></g>';
+      }
+      return '<g transform="translate(' + x + ' ' + z + ') rotate(' + (rot || 0) + ')" text-anchor="middle" fill="' + fill + '" font-family="Noto Serif CJK SC, Songti SC, serif">' +
+        (en ? '<text y="0" font-size="' + size * 0.6 + '" letter-spacing="' + size * 0.16 + '" font-weight="700">' + en + '</text>' : '') +
+        '<text y="' + (en ? size * 1.05 : 0) + '" font-size="' + size + '" letter-spacing="' + size * 0.22 + '" font-weight="700">' + zh + '</text></g>';
+    };
+    S.push(wm(-3600, -5600, mapText('hankou', 'HANKOU'), '汉 口', 1350, 'rgba(110,145,168,0.45)', 0));
+    S.push(wm(7200, 7600, mapText('wuchang', 'WUCHANG'), '武 昌', 1300, 'rgba(100,145,125,0.48)', 0));
+    S.push(wm(-5600, 9000, mapText('hanyang', 'HANYANG'), '汉 阳', 1200, 'rgba(150,132,104,0.50)', 0));
+    S.push(wm(4900, 900, mapText('yangtze', 'THE YANGTZE RIVER'), '长　江', 380, 'rgba(255,255,255,0.78)', 64));
+    S.push(wm(-3600, 4550, mapText('hanRiver', 'HAN RIVER'), '汉 江', 300, 'rgba(255,255,255,0.78)', 4));
     // v10: old faint 沙湖 / 东湖 watermarks replaced by clearer labels placed inside the lakes (below)
 
     // v4: subtle vintage zone watermarks (concessions SW -> NE along the Hankou bund; Wuchang clusters)
-    const zw = (x, z, zh, size, fill, rot) =>
-      '<g transform="translate(' + x + ' ' + z + ') rotate(' + rot + ')" text-anchor="middle" fill="' + fill + '" font-family="Noto Serif CJK SC, Songti SC, serif">' +
-      '<text y="0" font-size="' + size + '" letter-spacing="' + size * 0.3 + '" font-weight="700">' + zh + '</text></g>';
+    const zw = (x, z, text, size, fill, rot) => {
+      const fs = lang === 'en' ? Math.round(size * 0.56) : size;
+      const ls = lang === 'en' ? Math.round(fs * 0.08) : Math.round(size * 0.3);
+      const ff = lang === 'en' ? 'Georgia, Times New Roman, serif' : 'Noto Serif CJK SC, Songti SC, serif';
+      return '<g transform="translate(' + x + ' ' + z + ') rotate(' + rot + ')" text-anchor="middle" fill="' + fill + '" font-family="' + ff + '">' +
+        '<text y="0" font-size="' + fs + '" letter-spacing="' + ls + '" font-weight="700">' + text + '</text></g>';
+    };
     const HK_FILL = 'rgba(80,100,116,0.50)', WC_FILL = 'rgba(58,108,82,0.52)';
-    S.push(zw(2150, 1950, '英租界', 420, HK_FILL, -68));
-    S.push(zw(3250, -650, '俄租界', 420, HK_FILL, -68));
-    S.push(zw(3900, -2350, '法租界', 420, HK_FILL, -68));
-    S.push(zw(4400, -3650, '德租界', 420, HK_FILL, -68));
-    S.push(zw(5300, -6100, '日租界', 420, HK_FILL, -68));
-    S.push(zw(200, 11600, '首 义', 420, WC_FILL, 0));
-    S.push(zw(2700, 7250, '昙华林', 420, WC_FILL, 0));
-    S.push(zw(10300, 9700, '武 大', 420, WC_FILL, 0));
+    S.push(zw(2150, 1950, mapText('zUk', '英租界'), 420, HK_FILL, -68));
+    S.push(zw(3250, -650, mapText('zRu', '俄租界'), 420, HK_FILL, -68));
+    S.push(zw(3900, -2350, mapText('zFr', '法租界'), 420, HK_FILL, -68));
+    S.push(zw(4400, -3650, mapText('zDe', '德租界'), 420, HK_FILL, -68));
+    S.push(zw(5300, -6100, mapText('zJp', '日租界'), 420, HK_FILL, -68));
+    S.push(zw(200, 11600, mapText('zShouyi', '首 义'), 420, WC_FILL, 0));
+    S.push(zw(2700, 7250, mapText('zTanhualin', '昙华林'), 420, WC_FILL, 0));
+    S.push(zw(10300, 9700, mapText('zWhu', '武 大'), 420, WC_FILL, 0));
 
     // sailboats
     const boat = (x, z, s) => '<g transform="translate(' + x + ' ' + z + ') scale(' + s + ')" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" opacity="0.95">' +
@@ -163,7 +314,7 @@
       const angleOf = (tx, tz) => { let a = Math.atan2(tz, tx) * 180 / Math.PI; if (a > 90) a -= 180; if (a < -90) a += 180; return Math.round(a); };
 
       // tunnels first (under everything else crossing the river): dashed under-river lines
-      for (const [key, name] of [['tunnel1', '武汉长江隧道'], ['tunnelRail', '武汉长江公铁隧道']]) {
+      for (const [key, name] of [['tunnel1', mapText('tunnel1', '武汉长江隧道')], ['tunnelRail', mapText('tunnelRail', '武汉长江公铁隧道')]]) {
         const P = CROSS[key];
         S.push('<g class="tunnel" data-name="' + name + '">');
         S.push(line(P, 'rgba(251,247,238,0.75)', 6.5));
@@ -173,7 +324,7 @@
         S.push('</g>');
       }
       // ordinary bridges: pale deck with ink edges + abutment ticks
-      for (const [key, name] of [['bridge2', '武汉长江二桥'], ['yingwuzhou', '鹦鹉洲长江大桥'], ['erqi', '二七长江大桥'], ['jianghan', '江汉桥'], ['qingchuan', '晴川桥']]) {
+      for (const [key, name] of [['bridge2', mapText('bridge2', '武汉长江二桥')], ['yingwuzhou', mapText('yingwuzhou', '鹦鹉洲长江大桥')], ['erqi', mapText('erqi', '二七长江大桥')], ['jianghan', mapText('jianghan', '江汉桥')], ['qingchuan', mapText('qingchuan', '晴川桥')]]) {
         const P = CROSS[key];
         S.push('<g class="bridge" data-name="' + name + '">');
         S.push(line(P, INK, 6.2));
@@ -185,7 +336,7 @@
         S.push('</g>');
       }
       // 武汉长江大桥: hand-drawn vintage double-deck steel truss (geometry rebuilt per zoom so the truss keeps a readable screen width)
-      S.push('<g class="bridge bridge-truss" data-name="武汉长江大桥" id="truss1"></g>');
+      S.push('<g class="bridge bridge-truss" data-name="' + esc(mapText('bridge1', '武汉长江大桥')) + '" id="truss1"></g>');
       window.__truss1 = k => {
         const P = CROSS.bridge1;
         // half-width: at least 5.2 screen px, grows with the map up to 11 px; never smaller than the drawn deck
@@ -234,22 +385,24 @@
         const lab = mapLabel(Math.round(x), Math.round(z), name, size, '#4E463A', angleOf(tx, tz), 'cross-label', 700);
         S.push(lab.replace('<text ', '<text data-ax="' + x.toFixed(1) + '" data-az="' + z.toFixed(1) + '" data-ox="' + (nx * side).toFixed(4) + '" data-oz="' + (nz * side).toFixed(4) + '" data-off="' + distPx + '" data-rot="' + angleOf(tx, tz) + '" '));
       };
-      crossLabel(CROSS.bridge1, 0.45, '武汉长江大桥', -1, 28, 300);
-      crossLabel(CROSS.bridge2, 0.84, '武汉长江二桥', 1, 14, 250);
-      crossLabel(CROSS.yingwuzhou, 0.30, '鹦鹉洲长江大桥', 1, 16, 250);
-      crossLabel(CROSS.erqi, 0.45, '二七长江大桥', -1, 15, 250);
-      crossLabel(CROSS.jianghan, 0.5, '江汉桥', -1, 14, 230);
-      crossLabel(CROSS.qingchuan, 0.5, '晴川桥', 1, 14, 230);
-      crossLabel(CROSS.tunnel1, 0.75, '武汉长江隧道', 1, 13, 230);
-      crossLabel(CROSS.tunnelRail, 0.40, '武汉长江公铁隧道', 1, 13, 230);
+      const cs = lang === 'en' ? 0.82 : 1;
+      crossLabel(CROSS.bridge1, 0.45, mapText('bridge1', '武汉长江大桥'), -1, 28, Math.round(300 * cs));
+      crossLabel(CROSS.bridge2, 0.84, mapText('bridge2', '武汉长江二桥'), 1, 14, Math.round(250 * cs));
+      crossLabel(CROSS.yingwuzhou, 0.30, mapText('yingwuzhou', '鹦鹉洲长江大桥'), 1, 16, Math.round(250 * cs));
+      crossLabel(CROSS.erqi, 0.45, mapText('erqi', '二七长江大桥'), -1, 15, Math.round(250 * cs));
+      crossLabel(CROSS.jianghan, 0.5, mapText('jianghan', '江汉桥'), -1, 14, Math.round(230 * cs));
+      crossLabel(CROSS.qingchuan, 0.5, mapText('qingchuan', '晴川桥'), 1, 14, Math.round(230 * cs));
+      crossLabel(CROSS.tunnel1, 0.75, mapText('tunnel1', '武汉长江隧道'), 1, 13, Math.round(230 * cs));
+      crossLabel(CROSS.tunnelRail, 0.40, mapText('tunnelRail', '武汉长江公铁隧道'), 1, 13, Math.round(230 * cs));
 
       // lakes & hills
-      S.push(mapLabel(7900, 4350, '沙 湖', 560, 'rgba(38,92,132,0.88)', 0, 'geo-label water-label', 700));
-      S.push('<text class="geo-label water-label east-lake" x="12600" y="4700" text-anchor="middle" font-family="Noto Serif CJK SC, Songti SC, serif" font-weight="700" font-size="620" fill="rgba(38,92,132,0.88)" stroke="rgba(255,255,255,0.75)" stroke-width="110" stroke-linejoin="round" paint-order="stroke" data-size="620" data-px="15"><tspan x="12600" dy="-0.1em">东</tspan><tspan x="12600" dy="1.15em">湖</tspan></text>');
-      S.push(mapLabel(-9200, 5900, '月 湖', 420, 'rgba(38,92,132,0.86)', 0, 'geo-label water-label', 700));
-      S.push(mapLabel(-5100, 7380, '龟 山', 330, 'rgba(96,104,70,0.85)', 0, 'geo-label hill-label', 600));
-      S.push(mapLabel(2700, 10600, '蛇 山', 330, 'rgba(96,104,70,0.85)', 0, 'geo-label hill-label', 600));
-      S.push(mapLabel(8800, 10350, '珞珈山', 320, 'rgba(96,104,70,0.85)', 0, 'geo-label hill-label', 600));
+      const gs = lang === 'en' ? 0.78 : 1;
+      S.push(mapLabel(7900, 4350, mapText('shaLake', '沙 湖'), Math.round(560 * gs), 'rgba(38,92,132,0.88)', 0, 'geo-label water-label', 700));
+      S.push('<text class="geo-label water-label east-lake" x="12600" y="4700" text-anchor="middle" font-family="' + (lang === 'en' ? 'Georgia, serif' : 'Noto Serif CJK SC, Songti SC, serif') + '" font-weight="700" font-size="' + Math.round(620 * gs) + '" fill="rgba(38,92,132,0.88)" stroke="rgba(255,255,255,0.75)" stroke-width="110" stroke-linejoin="round" paint-order="stroke" data-size="' + Math.round(620 * gs) + '" data-px="' + (lang === 'en' ? 13 : 15) + '"><tspan x="12600" dy="-0.1em">' + esc(mapText('eastLake1', '东')) + '</tspan><tspan x="12600" dy="1.15em">' + esc(mapText('eastLake2', '湖')) + '</tspan></text>');
+      S.push(mapLabel(-9200, 5900, mapText('moonLake', '月 湖'), Math.round(420 * gs), 'rgba(38,92,132,0.86)', 0, 'geo-label water-label', 700));
+      S.push(mapLabel(-5100, 7380, mapText('tortoiseHill', '龟 山'), Math.round(330 * gs), 'rgba(96,104,70,0.85)', 0, 'geo-label hill-label', 600));
+      S.push(mapLabel(2700, 10600, mapText('snakeHill', '蛇 山'), Math.round(330 * gs), 'rgba(96,104,70,0.85)', 0, 'geo-label hill-label', 600));
+      S.push(mapLabel(8800, 10350, mapText('luojiaHill', '珞珈山'), Math.round(320 * gs), 'rgba(96,104,70,0.85)', 0, 'geo-label hill-label', 600));
     }
 
     // compass rose
@@ -282,10 +435,10 @@
       el.style.top = ((LP(b)[1] - WZ0) * U * view.s) + 'px';
       el.style.setProperty('--c', zoneColor(b));
       el.dataset.zone = b.zone;
-      el.setAttribute('aria-label', b.id + ' ' + b.name);
+      el.setAttribute('aria-label', b.id + ' ' + bField(b, 'name'));
       el.innerHTML = '<span class="inner">' +
         '<span class="art"><img data-src="' + b.img + '" alt="" draggable="false" decoding="async"><span class="badge">' + b.id + '</span></span>' +
-        '<span class="label">' + esc(b.short) + '</span>' +
+        '<span class="label">' + esc(bField(b, 'short')) + '</span>' +
         '<span class="pin"><b>' + b.id + '</b><em>' + esc(pillName(b)) + '</em></span>' +
         '</span>';
       el.addEventListener('click', ev => { ev.stopPropagation(); delete el.dataset.tapPending; if (!moved || ev.detail === 0) openCard(b.id); });
@@ -306,10 +459,25 @@
     }
   }
   function pillName(b) {
+    if (lang === 'en') {
+      const s = String(bField(b, 'short') || bField(b, 'name')).trim();
+      return s.length > 24 ? s.slice(0, 23) + '…' : s;
+    }
     let n = String(b.short || b.name).replace(/（[^）]*）/g, '').replace(/\s+/g, '');
     n = n.replace(/(旧址|旧居|故居|遗址)$/, '');
     if (n.length > 8) n = n.slice(0, 8);
     return n;
+  }
+  function refreshMarkerLabels() {
+    for (const b of B) {
+      const el = markerEls[b.id];
+      if (!el) continue;
+      el.setAttribute('aria-label', b.id + ' ' + bField(b, 'name'));
+      const lbl = el.querySelector('.label');
+      if (lbl) lbl.textContent = bField(b, 'short');
+      const pin = el.querySelector('.pin em');
+      if (pin) pin.textContent = pillName(b);
+    }
   }
   function ensureImg(id) {
     const img = markerEls[id].querySelector('img');
@@ -1563,10 +1731,10 @@
   const caption = document.getElementById('route-caption');
   function buildPills() {
     const nav = document.getElementById('routes');
-    let html = '<button class="pill active" data-route="all"><span class="dot dot-all"></span>全部 <em>(92)</em></button>';
+    let html = '<button class="pill' + (activeRoute === 'all' ? ' active' : '') + '" data-route="all"><span class="dot dot-all"></span>' + esc(t('allRoute')) + ' <em>(92)</em></button>';
     for (const rid of ROUTE_ORDER) {
       const r = ROUTES[rid];
-      html += '<button class="pill" data-route="' + rid + '"><span class="dot" style="background:' + r.color + '"></span>' + esc(r.short) + ' <em>' + r.order.length + '</em></button>';
+      html += '<button class="pill' + (activeRoute === rid ? ' active' : '') + '" data-route="' + rid + '"><span class="dot" style="background:' + r.color + '"></span>' + esc(rShort(r)) + ' <em>' + r.order.length + '</em></button>';
     }
     nav.innerHTML = html;
   }
@@ -1677,7 +1845,7 @@
       const r = ROUTES[routeId];
       caption.hidden = false;
       caption.style.setProperty('--c', r.color);
-      caption.innerHTML = '<b>' + esc(r.name) + '</b><span>' + r.order.length + ' 处 · 约 ' + r.km.toFixed(1) + ' km · 步行 ' + r.min + ' 分钟</span>';
+      caption.innerHTML = '<b>' + esc(rName(r)) + '</b><span>' + esc(t('routeCaption', { count: r.order.length, km: r.km.toFixed(1), min: r.min })) + '</span>';
     }
     refreshLOD();
     if (!opts || opts.fit !== false) fitRoute(routeId, !opts || opts.animated !== false);
@@ -1706,7 +1874,7 @@
     const cfg = window.SITE_CONFIG || {};
     const url = String(b.articleUrl || cfg.articleUrl || '').trim();
     if (!url || !/^(https?:)?\/\//i.test(url) && !/^\.\//.test(url)) return '';
-    return '<a class="article-link" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">阅读完整文章 ↗</a>';
+    return '<a class="article-link" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(t('articleLink')) + '</a>';
   }
   // v11: walking minutes between two stops from true positions (≈1.3 map units per metre in the warped centre, ~75 m/min)
   function walkMinutes(a, c) {
@@ -1733,26 +1901,20 @@
     return { kind: 'route', route: nr, from: id, id: ROUTES[nr].order[0] };
   }
   function nextStopHTML(id) {
-    const n = nextStopInfo(id), t = byId[n.id];
+    const n = nextStopInfo(id), nb = byId[n.id];
     const head = n.kind === 'next'
-      ? '下一站 · 步行约 ' + walkMinutes(n.from, n.id) + ' 分钟'
-      : '开启下一条路线 · ' + esc(ROUTES[n.route].short) + ' →';
+      ? esc(t('nextStopWalk', { min: walkMinutes(n.from, n.id) }))
+      : esc(t('nextStopRoute', { short: rShort(ROUTES[n.route]) }));
+    const nHook = bField(nb, 'hook');
     return '<button type="button" class="next-card" data-next="' + n.id + '" data-route="' + n.route + '" style="--c:' + ROUTES[n.route].color + '">' +
       '<span class="nc-k">' + head + '</span>' +
-      '<span class="nc-t"><b>' + t.id + '</b>' + esc(t.name) + '<i>›</i></span>' +
-      (t.hook ? '<span class="nc-h">' + esc(t.hook) + '</span>' : '') +
+      '<span class="nc-t"><b>' + nb.id + '</b>' + esc(bField(nb, 'name')) + '<i>›</i></span>' +
+      (nHook ? '<span class="nc-h">' + esc(nHook) + '</span>' : '') +
       '</button>';
   }
   cardScroll.addEventListener('click', e => {
-    const sw = e.target.closest('.duo-switch button');
-    if (sw) {
-      const duo = sw.closest('.duo');
-      duo.dataset.mode = sw.dataset.mode;
-      duo.querySelectorAll('.duo-switch button').forEach(x => x.classList.toggle('active', x === sw));
-      return;
-    }
     const pz = e.target.closest('.pc-zoom');
-    if (pz) { const b = byId[currentId]; openLightbox(pz.dataset.photo, (b ? b.id + ' ' + b.name : '') + ' · 实景照片'); return; }
+    if (pz) { const b = byId[currentId]; openLightbox(pz.dataset.photo, (b ? b.id + ' ' + bField(b, 'name') : '') + t('photoCaptionSuffix')); return; }
     const sm = e.target.closest('[data-show-map]');
     if (sm) { showInMap(currentId); return; }
     const btn = e.target.closest('.next-card'); if (!btn) return;
@@ -1763,27 +1925,28 @@
 
   function renderCard(id) {
     const b = byId[id], r = ROUTES[b.route];
+    const bHook = bField(b, 'hook'), bFun = bField(b, 'fun');
     card.style.setProperty('--c', zoneColor(b));
     cardScroll.innerHTML =
       mediaHTML(b) +
-      '<div class="tags"><span class="zone-tag" style="--z:' + zoneColor(b) + '"><i></i>' + esc((ZONES[b.zone] || {}).name || '') + '</span><span class="route-tag">' + esc(r.short) + ' · 第 ' + (r.order.indexOf(id) + 1) + ' 站</span><span class="level-tag">' + esc(b.level) + '</span>' + showOnMapHTML() + '</div>' +
-      '<h2 id="card-title"><span class="no">' + b.id + '</span>' + esc(b.name) + '</h2>' +
-      '<p class="en">' + esc(b.district) + '</p>' +
-      (b.hook ? '<blockquote class="hook" style="--z:' + zoneColor(b) + '">' + esc(b.hook) + '</blockquote>' : '') +
+      '<div class="tags"><span class="zone-tag" style="--z:' + zoneColor(b) + '"><i></i>' + esc(zName(b.zone)) + '</span><span class="route-tag">' + esc(t('stopPos', { short: rShort(r), n: r.order.indexOf(id) + 1 })) + '</span><span class="level-tag">' + esc(bField(b, 'level')) + '</span>' + showOnMapHTML() + '</div>' +
+      '<h2 id="card-title"><span class="no">' + b.id + '</span>' + esc(bField(b, 'name')) + '</h2>' +
+      '<p class="en">' + esc(bField(b, 'district')) + '</p>' +
+      (bHook ? '<blockquote class="hook" style="--z:' + zoneColor(b) + '">' + esc(bHook) + '</blockquote>' : '') +
       '<div class="chips">' +
-        '<span class="chip"><small>年代</small><span>' + esc(b.year) + '</span></span>' +
-        '<span class="chip"><small>类型 · 风格</small><span>' + esc(b.style) + '</span></span>' +
-        '<span class="chip wide"><small>地址</small><span>' + esc(b.addr) + '</span></span>' +
+        '<span class="chip"><small>' + esc(t('chipYear')) + '</small><span>' + esc(bField(b, 'year')) + '</span></span>' +
+        '<span class="chip"><small>' + esc(t('chipStyle')) + '</small><span>' + esc(bField(b, 'style')) + '</span></span>' +
+        '<span class="chip wide"><small>' + esc(t('chipAddr')) + '</small><span>' + esc(bField(b, 'addr')) + '</span></span>' +
       '</div>' +
-      '<div class="sec"><h3>前世今生</h3><p>' + esc(b.history) + '</p></div>' +
-      (b.fun ? '<div class="fun"><h3>趣历史</h3><p>' + esc(b.fun) + '</p></div>' : '') +
+      '<div class="sec"><h3>' + esc(t('secHistory')) + '</h3><p>' + esc(bField(b, 'history')) + '</p></div>' +
+      (bFun ? '<div class="fun"><h3>' + esc(t('secFun')) + '</h3><p>' + esc(bFun) + '</p></div>' : '') +
       articleLinkHTML(b) +
       nextStopHTML(id);
     cardScroll.scrollTop = 0;
     const list = navList();
     const i = list.indexOf(id);
     const rl = ROUTES[activeRoute !== 'all' ? activeRoute : b.route];
-    document.getElementById('nav-pos').textContent = rl.short + ' · ' + (i + 1) + ' / ' + list.length;
+    document.getElementById('nav-pos').textContent = rShort(rl) + ' · ' + (i + 1) + ' / ' + list.length;
   }
   function showSheet(el) {
     backdrop.hidden = false; el.hidden = false;
@@ -1864,7 +2027,7 @@
     return '<button class="dir-item" data-id="' + b.id + '">' +
       '<span class="no">' + b.id + '</span>' +
       '<img data-src="' + b.img + '" alt="" loading="lazy" decoding="async">' +
-      '<span class="txt"><b>' + esc(b.name) + '</b><small>' + esc(b.year) + ' · ' + esc(b.addr) + '</small></span>' +
+      '<span class="txt"><b>' + esc(bField(b, 'name')) + '</b><small>' + esc(bField(b, 'year')) + ' · ' + esc(bField(b, 'addr')) + '</small></span>' +
       '<span class="go">›</span></button>';
   }
   function buildDir(query) {
@@ -1872,7 +2035,10 @@
     const match = b => {
       if (!q) return true;
       const qn = /^\d$/.test(q) ? '0' + q : q;
-      return b.id === qn || b.id.includes(qn) || b.name.toLowerCase().includes(q) || b.addr.toLowerCase().includes(q) || b.district.toLowerCase().includes(q);
+      const eb = (EN_DICT.buildings && EN_DICT.buildings[b.id]) || {};
+      return b.id === qn || b.id.includes(qn) ||
+        b.name.toLowerCase().includes(q) || b.addr.toLowerCase().includes(q) || b.district.toLowerCase().includes(q) ||
+        (eb.name && eb.name.toLowerCase().includes(q)) || (eb.addr && eb.addr.toLowerCase().includes(q)) || (eb.district && eb.district.toLowerCase().includes(q));
     };
     let html = '', count = 0;
     for (const rid of ROUTE_ORDER) {
@@ -1880,11 +2046,11 @@
       const items = r.order.map(id => byId[id]).filter(match);
       if (!items.length) continue;
       count += items.length;
-      html += '<div class="dir-group" style="--c:' + r.color + '"><h3><span class="dot" style="background:' + r.color + '"></span>' + esc(r.name) + '<small>' + r.range + ' · ' + items.length + ' 处 · 约 ' + r.km.toFixed(1) + ' km · ' + r.min + ' 分钟</small></h3>';
+      html += '<div class="dir-group" style="--c:' + r.color + '"><h3><span class="dot" style="background:' + r.color + '"></span>' + esc(rName(r)) + '<small>' + esc(t('dirGroupMeta', { range: r.range, count: items.length, km: r.km.toFixed(1), min: r.min })) + '</small></h3>';
       html += items.map(dirItem).join('');
       html += '</div>';
     }
-    if (!count) html = '<p class="dir-empty">没有找到“' + esc(query) + '”，试试编号（如 29）、建筑名（如 巴公）或街道（如 洞庭街）。</p>';
+    if (!count) html = '<p class="dir-empty">' + esc(t('dirEmpty', { q: query })) + '</p>';
     dirScroll.innerHTML = html;
     if (!dir.hidden) loadDirImages();
   }
@@ -1918,12 +2084,12 @@
     });
     const panel = document.getElementById('zone-legend');
     const tg = document.getElementById('zl-toggle');
-    if (window.innerWidth <= 480) { panel.classList.add('collapsed'); tg.setAttribute('aria-expanded', 'false'); tg.textContent = '图例'; }
+    if (window.innerWidth <= 480) { panel.classList.add('collapsed'); tg.setAttribute('aria-expanded', 'false'); tg.textContent = t('legendShow'); }
     tg.addEventListener('click', ev => {
       ev.stopPropagation();
       const collapsed = panel.classList.toggle('collapsed');
       tg.setAttribute('aria-expanded', String(!collapsed));
-      tg.textContent = collapsed ? '图例' : '收起';
+      tg.textContent = collapsed ? t('legendShow') : t('legendHide');
     });
     panel.addEventListener('pointerdown', ev => ev.stopPropagation());
   })();
@@ -2014,10 +2180,16 @@
   const galGrid = document.getElementById('gal-grid');
   const lightbox = document.getElementById('lightbox');
   const TOWNS = {
-    hankou: { name: '汉口', color: '#5B9BD5' },
-    wuchang: { name: '武昌', color: '#6BA368' },
-    hanyang: { name: '汉阳', color: '#A97C50' }
+    hankou: { name: '汉口', area: '汉口区域', color: '#5B9BD5' },
+    wuchang: { name: '武昌', area: '武昌区域', color: '#6BA368' },
+    hanyang: { name: '汉阳', area: '汉阳区域', color: '#A97C50' }
   };
+  function townName(tk) {
+    return lang === 'en' && EN_DICT.towns && EN_DICT.towns[tk] ? EN_DICT.towns[tk].name : TOWNS[tk].name;
+  }
+  function townArea(tk) {
+    return lang === 'en' && EN_DICT.towns && EN_DICT.towns[tk] ? EN_DICT.towns[tk].area : TOWNS[tk].area;
+  }
   function townOf(b) {
     if (b.zone === 'hy') return 'hanyang';
     if (String(b.zone).indexOf('wc_') === 0) return 'wuchang';
@@ -2028,13 +2200,13 @@
   const CAM_SVG = '<svg viewBox="0 0 24 24" width="11" height="11" aria-hidden="true"><path d="M4 8h3l1.6-2h6.8L17 8h3v11H4Z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><circle cx="12" cy="13" r="3" fill="none" stroke="currentColor" stroke-width="1.9"/></svg>';
 
   function galCard(b) {
-    const t = townOf(b);
-    return '<button type="button" class="gal-card" data-id="' + b.id + '" data-town="' + t + '" data-route="' + b.route + '" style="--t:' + TOWNS[t].color + '" aria-label="' + b.id + ' ' + esc(b.name) + '">' +
+    const tw = townOf(b);
+    return '<button type="button" class="gal-card" data-id="' + b.id + '" data-town="' + tw + '" data-route="' + b.route + '" style="--t:' + TOWNS[tw].color + '" aria-label="' + b.id + ' ' + esc(bField(b, 'name')) + '">' +
       '<span class="gc-no">' + b.id + '</span>' +
-      (b.photo ? '<span class="gc-photo" title="有实景照">' + CAM_SVG + '<em>实景</em></span>' : '') +
+      (b.photo ? '<span class="gc-photo" title="' + esc(t('galCardPhotoTitle')) + '">' + CAM_SVG + '<em>' + esc(t('galCardPhotoTag')) + '</em></span>' : '') +
       '<span class="gc-art"><img src="' + b.img + '" alt="" loading="lazy" decoding="async"></span>' +
-      '<span class="gc-name">' + esc(b.short || b.name) + '</span>' +
-      '<span class="gc-sub">' + esc(b.district || b.addr) + '</span>' +
+      '<span class="gc-name">' + esc(bField(b, 'short') || bField(b, 'name')) + '</span>' +
+      '<span class="gc-sub">' + esc(bField(b, 'district') || bField(b, 'addr')) + '</span>' +
       '</button>';
   }
   function buildGallery() {
@@ -2049,30 +2221,30 @@
       if (t !== 'all') { btn.querySelector('em').textContent = counts[t]; btn.style.setProperty('--t', TOWNS[t].color); }
     });
     document.getElementById('gal-routes').innerHTML =
-      '<button type="button" class="gr-chip active" data-route="all">全部路线</button>' +
+      '<button type="button" class="gr-chip active" data-route="all">' + esc(t('galAllRoutes')) + '</button>' +
       ROUTE_ORDER.map(rid => {
         const r = ROUTES[rid];
-        return '<button type="button" class="gr-chip" data-route="' + rid + '" style="--c:' + r.color + '"><i></i>' + esc(r.short) + '<em>' + r.range + '</em></button>';
+        return '<button type="button" class="gr-chip" data-route="' + rid + '" style="--c:' + r.color + '"><i></i>' + esc(rShort(r)) + '<em>' + r.range + '</em></button>';
       }).join('');
     // recommended routes, grouped by town
     const groups = {};
     for (const rid of ROUTE_ORDER) {
       const r = ROUTES[rid];
       const tc = {};
-      for (const id of r.order) { const t = townOf(byId[id]); tc[t] = (tc[t] || 0) + 1; }
-      const t = TOWN_ORDER.slice().sort((a, c) => (tc[c] || 0) - (tc[a] || 0))[0];
-      (groups[t] = groups[t] || []).push(rid);
+      for (const id of r.order) { const tw = townOf(byId[id]); tc[tw] = (tc[tw] || 0) + 1; }
+      const tw = TOWN_ORDER.slice().sort((a, c) => (tc[c] || 0) - (tc[a] || 0))[0];
+      (groups[tw] = groups[tw] || []).push(rid);
     }
     let html = '';
-    for (const t of TOWN_ORDER) {
-      if (!groups[t]) continue;
-      html += '<div class="grb-group" style="--t:' + TOWNS[t].color + '"><h4><i></i>' + TOWNS[t].name + '区域</h4>';
-      for (const rid of groups[t]) {
+    for (const tw of TOWN_ORDER) {
+      if (!groups[tw]) continue;
+      html += '<div class="grb-group" style="--t:' + TOWNS[tw].color + '"><h4><i></i>' + esc(townArea(tw)) + '</h4>';
+      for (const rid of groups[tw]) {
         const r = ROUTES[rid];
         html += '<div class="grb-row" style="--c:' + r.color + '">' +
-          '<button type="button" class="grb-name" data-filter-route="' + rid + '"><b>' + esc(r.short) + '</b><small>' + r.order.length + ' 处 · 约 ' + r.km.toFixed(1) + ' km · ' + r.min + ' 分钟</small></button>' +
-          '<p class="grb-seq">' + r.order.map(id => '<button type="button" class="grb-no" data-id="' + id + '" style="--t:' + TOWNS[townOf(byId[id])].color + '" aria-label="' + id + ' ' + esc(byId[id].name) + '">' + id + '</button>').join('<i aria-hidden="true">→</i>') + '</p>' +
-          '<button type="button" class="grb-go" data-map-route="' + rid + '">地图漫游 ›</button>' +
+          '<button type="button" class="grb-name" data-filter-route="' + rid + '"><b>' + esc(rShort(r)) + '</b><small>' + esc(t('galRouteMeta', { count: r.order.length, km: r.km.toFixed(1), min: r.min })) + '</small></button>' +
+          '<p class="grb-seq">' + r.order.map(id => '<button type="button" class="grb-no" data-id="' + id + '" style="--t:' + TOWNS[townOf(byId[id])].color + '" aria-label="' + id + ' ' + esc(bField(byId[id], 'name')) + '">' + id + '</button>').join('<i aria-hidden="true">→</i>') + '</p>' +
+          '<button type="button" class="grb-go" data-map-route="' + rid + '">' + esc(t('galRouteGo')) + '</button>' +
           '</div>';
       }
       html += '</div>';
@@ -2089,9 +2261,9 @@
     document.querySelectorAll('#gal-towns button').forEach(b => b.classList.toggle('active', b.dataset.town === galTown));
     document.querySelectorAll('#gal-routes .gr-chip').forEach(b => b.classList.toggle('active', b.dataset.route === galRoute));
     const parts = [];
-    if (galTown !== 'all') parts.push(TOWNS[galTown].name);
-    if (galRoute !== 'all') parts.push(ROUTES[galRoute].name);
-    document.getElementById('gal-count').textContent = (parts.length ? parts.join(' · ') + ' · ' : '全部 · ') + n + ' 处建筑';
+    if (galTown !== 'all') parts.push(townName(galTown));
+    if (galRoute !== 'all') parts.push(rName(ROUTES[galRoute]));
+    document.getElementById('gal-count').textContent = (parts.length ? parts.join(' · ') + ' · ' : t('galCountPrefixAll')) + t('galCountSuffix', { n });
   }
   function syncTopbarH() {
     document.documentElement.style.setProperty('--topbar-now', document.getElementById('topbar').offsetHeight + 'px');
@@ -2160,35 +2332,23 @@
     }
   });
 
-  // ---------- detail card: 实景 × 手绘 ----------
+  // ---------- detail card: wide hero photo + hand-drawn bookplate stamp ----------
   function mediaHTML(b) {
+    const bName = bField(b, 'name');
     if (!b.photo) {
-      return '<div class="banner"><span class="banner-no">' + b.id + '</span><img src="' + b.img + '" alt="' + esc(b.name) + ' 钢笔线稿" decoding="async"></div>';
+      return '<div class="banner"><span class="banner-no">' + b.id + '</span><img src="' + b.img + '" alt="' + esc(t('altSketch', { name: bName })) + '" decoding="async"></div>';
     }
-    return '<div class="duo" data-mode="compare">' +
-      '<span class="banner-no duo-no">' + b.id + '</span>' +
-      '<figure class="pc pc-photo">' +
-        '<button type="button" class="pc-zoom" data-photo="' + esc(b.photo) + '" aria-label="放大查看' + esc(b.name) + '实景照片">' +
-          '<img src="' + esc(b.photo) + '" alt="' + esc(b.name) + ' 实景照片" loading="lazy" decoding="async">' +
-          '<span class="pc-tag">实景</span>' +
-          '<span class="pc-mag" aria-hidden="true"><svg viewBox="0 0 24 24" width="13" height="13"><circle cx="10.5" cy="10.5" r="6" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15 15l5 5M10.5 8v5M8 10.5h5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span>' +
-        '</button>' +
-        '<figcaption>建筑实景</figcaption>' +
-      '</figure>' +
-      '<span class="duo-x" aria-hidden="true">×</span>' +
-      '<figure class="pc pc-draw">' +
-        '<span class="pc-draw-box"><img src="' + b.img + '" alt="' + esc(b.name) + ' 钢笔手绘" loading="lazy" decoding="async"></span>' +
-        '<figcaption>钢笔手绘</figcaption>' +
-      '</figure>' +
-      '<div class="duo-switch" role="group" aria-label="展示方式">' +
-        '<button type="button" data-mode="compare" class="active">对照</button>' +
-        '<button type="button" data-mode="photo">实景</button>' +
-        '<button type="button" data-mode="draw">手绘</button>' +
-      '</div>' +
+    return '<div class="hero-media">' +
+      '<span class="banner-no hero-no">' + b.id + '</span>' +
+      '<button type="button" class="hero-photo pc-zoom" data-photo="' + esc(b.photo) + '" aria-label="' + esc(t('zoomPhotoAria', { name: bName })) + '">' +
+        '<img src="' + esc(b.photo) + '" alt="' + esc(t('altPhoto', { name: bName })) + '" loading="lazy" decoding="async">' +
+        '<span class="pc-mag" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14"><circle cx="10.5" cy="10.5" r="6" fill="none" stroke="currentColor" stroke-width="2.1"/><path d="M15 15l5 5M10.5 8v5M8 10.5h5" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg></span>' +
+      '</button>' +
+      '<span class="hero-stamp" aria-hidden="true"><img src="' + b.img + '" alt="" loading="lazy" decoding="async"></span>' +
     '</div>';
   }
   function showOnMapHTML() {
-    return '<button type="button" class="show-map" data-show-map="1"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="10" r="2.4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>在地图中查看</button>';
+    return '<button type="button" class="show-map" data-show-map="1"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="10" r="2.4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>' + esc(t('showOnMap')) + '</button>';
   }
   function openLightbox(src, caption) {
     const img = document.getElementById('lb-img');
@@ -2220,6 +2380,153 @@
       const el = markerEls[id]; el.classList.remove('pulse'); void el.offsetWidth; el.classList.add('pulse');
     }, wasGallery ? 60 : 0);
   }
+
+
+  // ================= v14: static i18n sync & instant language switch =================
+  function applyStaticI18n() {
+    document.documentElement.lang = lang === 'en' ? 'en' : 'zh-CN';
+    document.body.dataset.lang = lang;
+    document.title = metaVal('title');
+
+    const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+    const setHtml = (id, val) => { const el = document.getElementById(id); if (el) el.innerHTML = val; };
+    const setAttr = (sel, attr, val) => { const el = document.querySelector(sel); if (el) el.setAttribute(attr, val); };
+
+    setTxt('brand-title', metaVal('brandTitle'));
+    setTxt('brand-sub', metaVal('brandSub'));
+
+    setAttr('#view-switch', 'aria-label', t('viewSwitchAria'));
+    const vsMap = document.querySelector('#view-switch button[data-view="map"] span');
+    const vsGal = document.querySelector('#view-switch button[data-view="gallery"] span');
+    if (vsMap) vsMap.textContent = t('navMap');
+    if (vsGal) vsGal.textContent = t('navGallery');
+
+    const l3d = document.getElementById('link-3d');
+    if (l3d) {
+      l3d.title = t('link3dTitle');
+      const sp = l3d.querySelector('span');
+      if (sp) sp.textContent = t('link3d');
+    }
+
+    document.querySelectorAll('#lang-switch button[data-lang]').forEach(btn => {
+      const on = btn.dataset.lang === lang;
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+
+    setAttr('#routes', 'aria-label', t('routesAria'));
+    setAttr('#viewport', 'aria-label', t('viewportAria'));
+    setAttr('#zone-legend', 'aria-label', t('legendAria'));
+    setTxt('zl-title', t('legendTitle'));
+    const zlPanel = document.getElementById('zone-legend');
+    const zlToggle = document.getElementById('zl-toggle');
+    if (zlToggle && zlPanel) {
+      const collapsed = zlPanel.classList.contains('collapsed');
+      zlToggle.textContent = collapsed ? t('legendShow') : t('legendHide');
+      zlToggle.setAttribute('aria-label', t('legendHideAria'));
+    }
+    setTxt('zl-k-hk', t('legendHankou'));
+    setTxt('zl-k-wchy', t('legendWcHy'));
+    const lzMap = t('legendZones') || {};
+    document.querySelectorAll('#zone-legend .zl-i[data-zone]').forEach(el => {
+      const b = el.querySelector('b');
+      if (b && lzMap[el.dataset.zone]) b.textContent = lzMap[el.dataset.zone];
+    });
+
+    setTxt('btn-dir-label', t('btnDir'));
+    setTxt('cta-main-text', t('ctaMain'));
+    setTxt('cta-sub-text', t('ctaSub'));
+    setAttr('#zoom-ctl button[data-zoom="in"]', 'aria-label', t('zoomInAria'));
+    setAttr('#zoom-ctl button[data-zoom="out"]', 'aria-label', t('zoomOutAria'));
+    const zReset = document.querySelector('#zoom-ctl button[data-zoom="reset"]');
+    if (zReset) { zReset.textContent = t('zoomReset'); zReset.setAttribute('aria-label', t('zoomResetAria')); }
+    setTxt('hint', t('hint'));
+
+    // Gallery static elements
+    setAttr('#gallery', 'aria-label', t('galAria'));
+    setTxt('gal-spine-main', t('galSpineMain'));
+    setTxt('gal-spine-sub', t('galSpineSub'));
+    setTxt('gal-kicker', t('galKicker'));
+    setTxt('gal-title', t('galTitle'));
+    setHtml('gal-sub', t('galSub'));
+    setAttr('#gal-legend', 'aria-label', t('galLegendAria'));
+    const glMap = { hankou: t('galLegendHankou'), wuchang: t('galLegendWuchang'), hanyang: t('galLegendHanyang') };
+    document.querySelectorAll('#gal-legend .gl-item[data-town]').forEach(el => {
+      const sp = el.querySelector('.gl-txt');
+      if (sp && glMap[el.dataset.town]) sp.textContent = glMap[el.dataset.town];
+    });
+    setTxt('gl-photo-txt', t('galLegendPhoto'));
+    setAttr('#gal-towns', 'aria-label', t('galTownsAria'));
+    setAttr('#gal-routes', 'aria-label', t('galRoutesAria'));
+    const gtMap = { all: t('galAll'), hankou: townName('hankou'), wuchang: townName('wuchang'), hanyang: townName('hanyang') };
+    document.querySelectorAll('#gal-towns button[data-town]').forEach(btn => {
+      const sp = btn.querySelector('.gt-lbl');
+      if (sp && gtMap[btn.dataset.town]) sp.textContent = gtMap[btn.dataset.town];
+    });
+    setTxt('gal-routes-heading', t('galRoutesTitle'));
+    setTxt('gal-routes-subhead', t('galRoutesTitleSub'));
+    setTxt('gal-routes-desc', t('galRoutesSub'));
+    setTxt('gal-foot-main', t('galFootMain'));
+    setTxt('gal-foot-sub', t('galFootSub'));
+
+    // Card, Directory, Lightbox static elements
+    document.querySelectorAll('[data-close]').forEach(b => b.setAttribute('aria-label', t('closeAria')));
+    setTxt('prev-stop', t('prevStop'));
+    setTxt('next-stop', t('nextStop'));
+    setTxt('dir-title', t('dirTitle'));
+    setTxt('dir-sub', t('dirSub'));
+    if (dirQ) dirQ.placeholder = t('dirPlaceholder');
+    setAttr('#lightbox', 'aria-label', t('lightboxAria'));
+    setAttr('#lightbox .lb-close', 'aria-label', t('lightboxCloseAria'));
+  }
+
+  function setLang(newLang) {
+    if (newLang !== 'zh' && newLang !== 'en') return;
+    if (newLang === lang) return;
+    lang = newLang;
+    try { localStorage.setItem(LANG_STORAGE_KEY, lang); } catch (e) {}
+    try {
+      const sp = new URLSearchParams(location.search);
+      if (sp.has('lang')) {
+        sp.set('lang', lang);
+        history.replaceState(null, '', location.pathname + '?' + sp.toString() + location.hash);
+      }
+    } catch (e) {}
+
+    applyStaticI18n();
+    drawBase();
+    trussKey = 0;
+    updateTruss();
+    updateGeoLabels();
+    refreshMarkerLabels();
+    buildPills();
+    if (activeRoute !== 'all') {
+      const r = ROUTES[activeRoute];
+      caption.innerHTML = '<b>' + esc(rName(r)) + '</b><span>' + esc(t('routeCaption', { count: r.order.length, km: r.km.toFixed(1), min: r.min })) + '</span>';
+    }
+    resolveLabels();
+    if (galleryBuilt) {
+      galleryBuilt = false;
+      buildGallery();
+      applyGalleryFilter();
+    }
+    if (!card.hidden && currentId) {
+      renderCard(currentId);
+    }
+    if (!dir.hidden) buildDir(dirQ.value);
+    syncTopbarH();
+  }
+
+  const langSw = document.getElementById('lang-switch');
+  if (langSw) {
+    langSw.addEventListener('click', e => {
+      const btn = e.target.closest('button[data-lang]');
+      if (!btn) return;
+      setLang(btn.dataset.lang);
+    });
+  }
+  applyStaticI18n();
+  syncTopbarH();
 
   if (location.hash === '#gallery') setGallery(true, { noHash: true });
 })();

@@ -4,23 +4,23 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#F3F7F2">
-<title>武汉近代历史建筑 · 92处全城手绘漫游地图</title>
-<meta name="description" content="从江汉关到武大与汉阳铁厂，一张能逛能读的武汉三镇百年手绘建筑导览图。">
+<title>武汉近代历史建筑漫游 · 92处全城手绘地图</title>
+<meta name="description" content="武汉近代历史建筑漫游：从江汉关到武大与汉阳铁厂，一张能逛能读的武汉三镇92处百年手绘建筑导览图。">
 <meta property="og:type" content="website">
-<meta property="og:title" content="武汉近代历史建筑 · 92处三镇手绘漫游地图">
-<meta property="og:description" content="从江汉关到武大与汉阳铁厂，一张能逛能读的武汉三镇百年手绘建筑导览图。">
+<meta property="og:title" content="武汉近代历史建筑漫游">
+<meta property="og:description" content="从江汉关到武大与汉阳铁厂，一张能逛能读的武汉三镇92处百年手绘建筑导览图（支持中英文切换）。">
 <meta property="og:url" content="https://gongmincs.github.io/wuhan-vista/2d/">
 <meta property="og:image" content="https://gongmincs.github.io/wuhan-vista/2d/og-cover.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="武汉近代历史建筑 · 92处三镇手绘漫游地图">
-<meta name="twitter:description" content="从江汉关到武大与汉阳铁厂，一张能逛能读的武汉三镇百年手绘建筑导览图。">
+<meta name="twitter:title" content="武汉近代历史建筑漫游">
+<meta name="twitter:description" content="从江汉关到武大与汉阳铁厂，一张能逛能读的武汉三镇92处百年手绘建筑导览图（支持中英文切换）。">
 <meta name="twitter:image" content="https://gongmincs.github.io/wuhan-vista/2d/og-cover.png">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14.5' fill='%23FBF7EE' stroke='%231E2226' stroke-width='1.6'/%3E%3Cpath d='M16 3.5 L19 16 L16 28.5 L13 16 Z' fill='%23C96D4B' stroke='%231E2226' stroke-width='0.8'/%3E%3Cpath d='M3.5 16 L16 13 L28.5 16 L16 19 Z' fill='%23fff' stroke='%231E2226' stroke-width='0.8'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="./style.css">
 </head>
-<body>
+<body data-lang="zh">
 <div id="app">
   <header id="topbar">
     <div class="bar-row">
@@ -29,21 +29,25 @@
           <svg viewBox="0 0 32 32" width="26" height="26"><circle cx="16" cy="16" r="14.5" fill="none" stroke="#1E2226" stroke-width="1.2"/><path d="M16 3.5 L19 16 L16 28.5 L13 16 Z" fill="#C96D4B" stroke="#1E2226" stroke-width="0.8"/><path d="M3.5 16 L16 13 L28.5 16 L16 19 Z" fill="#fff" stroke="#1E2226" stroke-width="0.8"/></svg>
         </span>
         <div class="brand-text">
-          <h1>武汉近代历史建筑 <i>·</i> 手绘漫游</h1>
-          <p>WUHAN THREE TOWNS · 92 HISTORIC BUILDINGS</p>
+          <h1 id="brand-title">武汉近代历史建筑漫游</h1>
+          <p id="brand-sub">WUHAN MODERN HISTORIC ARCHITECTURE WALK</p>
         </div>
       </div>
       <div class="bar-actions">
-      <div class="view-switch" id="view-switch" role="tablist" aria-label="视图切换">
-        <button type="button" role="tab" data-view="map" class="active" aria-selected="true">
-          <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6 9 4Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 4v14M15 6v14" stroke="currentColor" stroke-width="1.6"/></svg><span>地图</span></button>
-        <button type="button" role="tab" data-view="gallery" aria-selected="false">
-          <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span>图鉴</span></button>
-      </div>
-      <a class="link-3d" href="../?block=bagong" title="查看 3D 巴公街区">
-        <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M12 2.8 20.5 7.3v9.4L12 21.2 3.5 16.7V7.3Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M3.5 7.3 12 12l8.5-4.7M12 12v9.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
-        <span>3D 巴公街区</span>
-      </a>
+        <div class="view-switch" id="view-switch" role="tablist" aria-label="视图切换">
+          <button type="button" role="tab" data-view="map" class="active" aria-selected="true">
+            <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6 9 4Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 4v14M15 6v14" stroke="currentColor" stroke-width="1.6"/></svg><span>地图</span></button>
+          <button type="button" role="tab" data-view="gallery" aria-selected="false">
+            <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span>图鉴</span></button>
+        </div>
+        <div class="lang-switch" id="lang-switch" role="group" aria-label="Language / 语言切换">
+          <button type="button" data-lang="zh" class="active" aria-pressed="true">中</button>
+          <button type="button" data-lang="en" aria-pressed="false">EN</button>
+        </div>
+        <a class="link-3d" id="link-3d" href="../?block=bagong" title="查看 3D 巴公街区">
+          <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M12 2.8 20.5 7.3v9.4L12 21.2 3.5 16.7V7.3Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M3.5 7.3 12 12l8.5-4.7M12 12v9.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+          <span>3D 巴公街区</span>
+        </a>
       </div>
     </div>
     <nav class="routes" id="routes" aria-label="步行路线"></nav>
@@ -56,20 +60,20 @@
       <div id="markers"></div>
     </div>
     <div id="route-caption" class="route-caption" hidden></div>
-        <div id="zone-legend" class="zone-legend" aria-label="分区图例">
-      <div class="zl-head"><b>分区图例</b><button id="zl-toggle" class="zl-toggle" aria-expanded="true" aria-label="收起图例">收起</button></div>
+    <div id="zone-legend" class="zone-legend" aria-label="分区图例">
+      <div class="zl-head"><b id="zl-title">分区图例</b><button id="zl-toggle" class="zl-toggle" aria-expanded="true" aria-label="收起图例">收起</button></div>
       <div class="zl-body">
-        <div class="zl-row"><span class="zl-k">汉口</span><span class="zl-i" data-zone="uk"><i></i>英</span><span class="zl-sep">·</span><span class="zl-i" data-zone="ru"><i></i>俄</span><span class="zl-sep">·</span><span class="zl-i" data-zone="fr"><i></i>法</span><span class="zl-sep">·</span><span class="zl-i" data-zone="de"><i></i>德</span><span class="zl-sep">·</span><span class="zl-i" data-zone="jp"><i></i>日</span><span class="zl-sep">·</span><span class="zl-i" data-zone="hk"><i></i>华界</span></div>
-        <div class="zl-row"><span class="zl-k">武昌/汉阳</span><span class="zl-i" data-zone="wc_shouyi"><i></i>首义</span><span class="zl-sep">·</span><span class="zl-i" data-zone="wc_binjiang"><i></i>滨江</span><span class="zl-sep">·</span><span class="zl-i" data-zone="wc_tanhualin"><i></i>昙华林</span><span class="zl-sep">·</span><span class="zl-i" data-zone="wc_whu"><i></i>武大</span><span class="zl-sep">·</span><span class="zl-i" data-zone="hy"><i></i>汉阳</span></div>
+        <div class="zl-row"><span class="zl-k" id="zl-k-hk">汉口</span><span class="zl-i" data-zone="uk"><i></i><b>英</b></span><span class="zl-sep">·</span><span class="zl-i" data-zone="ru"><i></i><b>俄</b></span><span class="zl-sep">·</span><span class="zl-i" data-zone="fr"><i></i><b>法</b></span><span class="zl-sep">·</span><span class="zl-i" data-zone="de"><i></i><b>德</b></span><span class="zl-sep">·</span><span class="zl-i" data-zone="jp"><i></i><b>日</b></span><span class="zl-sep">·</span><span class="zl-i" data-zone="hk"><i></i><b>华界</b></span></div>
+        <div class="zl-row"><span class="zl-k" id="zl-k-wchy">武昌/汉阳</span><span class="zl-i" data-zone="wc_shouyi"><i></i><b>首义</b></span><span class="zl-sep">·</span><span class="zl-i" data-zone="wc_binjiang"><i></i><b>滨江</b></span><span class="zl-sep">·</span><span class="zl-i" data-zone="wc_tanhualin"><i></i><b>昙华林</b></span><span class="zl-sep">·</span><span class="zl-i" data-zone="wc_whu"><i></i><b>武大</b></span><span class="zl-sep">·</span><span class="zl-i" data-zone="hy"><i></i><b>汉阳</b></span></div>
       </div>
     </div>
     <button id="btn-dir" class="fab-pill" aria-haspopup="dialog">
       <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-      目录 <em>(92)</em>
+      <span id="btn-dir-label">目录</span> <em>(92)</em>
     </button>
     <button id="cta-start" class="cta-start" type="button">
-      <span class="cta-main">从江汉关开始逛 <i aria-hidden="true">→</i></span>
-      <span class="cta-sub">8 条手绘步行线 · 92 处百年建筑</span>
+      <span class="cta-main"><span id="cta-main-text">从江汉关开始逛</span> <i aria-hidden="true">→</i></span>
+      <span class="cta-sub" id="cta-sub-text">8 条手绘步行线 · 92 处百年建筑</span>
     </button>
     <div id="zoom-ctl" class="zoom-ctl">
       <button data-zoom="in" aria-label="放大">+</button>
@@ -79,29 +83,28 @@
     <div id="hint" class="hint">拖动 · 缩放 · 点击建筑看故事</div>
   </main>
 
-
-  <section id="gallery" class="gallery" aria-label="武汉近代历史建筑图鉴" hidden>
+  <section id="gallery" class="gallery" aria-label="武汉近代历史建筑漫游 · 图鉴" hidden>
     <div class="gal-inner">
       <header class="gal-hero">
-        <div class="gal-spine" aria-hidden="true"><span>武汉历史建筑地图</span><small>三镇图鉴</small></div>
+        <div class="gal-spine" aria-hidden="true"><span id="gal-spine-main">武汉近代历史建筑漫游</span><small id="gal-spine-sub">三镇图鉴</small></div>
         <div class="gal-hero-main">
-          <p class="gal-kicker">WUHAN HISTORICAL BUILDINGS · ATLAS</p>
-          <h2 id="gal-title">武汉近代历史建筑图鉴</h2>
-          <p class="gal-sub">汉口 · 武昌 · 汉阳 <b>92</b> 处百年建筑钢笔手绘，点击卡片查看实景与故事</p>
-          <div class="gal-legend" aria-label="三镇图例">
-            <span class="gl-item" data-town="hankou"><i></i>汉口区域</span>
-            <span class="gl-item" data-town="wuchang"><i></i>武昌区域</span>
-            <span class="gl-item" data-town="hanyang"><i></i>汉阳区域</span>
-            <span class="gl-item gl-photo"><svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M4 8h3l1.6-2h6.8L17 8h3v11H4Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="13" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>有实景照</span>
+          <p class="gal-kicker" id="gal-kicker">WUHAN MODERN HISTORIC ARCHITECTURE · ATLAS</p>
+          <h2 id="gal-title">武汉近代历史建筑漫游 · 图鉴</h2>
+          <p class="gal-sub" id="gal-sub">汉口 · 武昌 · 汉阳 <b>92</b> 处百年建筑钢笔手绘，点击卡片查看实景与故事</p>
+          <div class="gal-legend" id="gal-legend" aria-label="三镇图例">
+            <span class="gl-item" data-town="hankou"><i></i><span class="gl-txt">汉口区域</span></span>
+            <span class="gl-item" data-town="wuchang"><i></i><span class="gl-txt">武昌区域</span></span>
+            <span class="gl-item" data-town="hanyang"><i></i><span class="gl-txt">汉阳区域</span></span>
+            <span class="gl-item gl-photo"><svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M4 8h3l1.6-2h6.8L17 8h3v11H4Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="13" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span class="gl-txt" id="gl-photo-txt">有实景照</span></span>
           </div>
         </div>
       </header>
       <div class="gal-filters">
         <div class="gal-towns" id="gal-towns" role="group" aria-label="按三镇筛选">
-          <button type="button" data-town="all" class="active">全部 <em>92</em></button>
-          <button type="button" data-town="hankou">汉口 <em></em></button>
-          <button type="button" data-town="wuchang">武昌 <em></em></button>
-          <button type="button" data-town="hanyang">汉阳 <em></em></button>
+          <button type="button" data-town="all" class="active"><span class="gt-lbl">全部</span> <em>92</em></button>
+          <button type="button" data-town="hankou"><span class="gt-lbl">汉口</span> <em></em></button>
+          <button type="button" data-town="wuchang"><span class="gt-lbl">武昌</span> <em></em></button>
+          <button type="button" data-town="hanyang"><span class="gt-lbl">汉阳</span> <em></em></button>
         </div>
         <div class="gal-routes" id="gal-routes" role="group" aria-label="按步行路线筛选"></div>
       </div>
@@ -109,12 +112,12 @@
       <div class="gal-grid" id="gal-grid"></div>
       <section class="gal-routes-box" aria-labelledby="gal-routes-title">
         <div class="grb-head">
-          <h3 id="gal-routes-title">推荐参观路线 <small>8 CITYWALK ROUTES · 8 条步行线</small></h3>
-          <p>点路线名筛选该线建筑，点「地图漫游」回到地图沿路线逛</p>
+          <h3 id="gal-routes-title"><span id="gal-routes-heading">推荐参观路线</span> <small id="gal-routes-subhead">8 CITYWALK ROUTES · 8 条步行线</small></h3>
+          <p id="gal-routes-desc">点路线名筛选该线建筑，点「地图漫游」回到地图沿路线逛</p>
         </div>
         <div class="grb-list" id="grb-list"></div>
       </section>
-      <footer class="gal-foot">武汉近代历史建筑 · 手绘漫游地图 <span>钢笔手绘 · 实景对照</span></footer>
+      <footer class="gal-foot"><span id="gal-foot-main">武汉近代历史建筑漫游</span> <span id="gal-foot-sub">钢笔手绘 · 实景对照</span></footer>
     </div>
   </section>
 
@@ -136,7 +139,7 @@
     <button class="close" data-close aria-label="关闭">×</button>
     <div class="dir-head">
       <h2 id="dir-title">建筑目录</h2>
-      <p>8 条真实步行线 · 汉口 · 武昌 · 汉阳 92 处</p>
+      <p id="dir-sub">8 条真实步行线 · 汉口 · 武昌 · 汉阳 92 处</p>
       <label class="dir-search"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 16l4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><input id="dir-q" type="search" placeholder="搜索编号、建筑名或街道，如 29 / 巴公 / 洞庭街" autocomplete="off"></label>
     </div>
     <div class="dir-scroll" id="dir-scroll"></div>
@@ -149,6 +152,7 @@
 </div>
 <script src="./geo80.js"></script>
 <script src="./data.js"></script>
+<script src="./i18n-en.js"></script>
 <script src="./app.js"></script>
 </body>
 </html>
