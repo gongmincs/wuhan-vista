@@ -9,8 +9,6 @@ window.I18N_EN = {
     "viewSwitchAria": "Switch view",
     "navMap": "Map",
     "navGallery": "Gallery",
-    "link3d": "3D Bagong",
-    "link3dTitle": "View 3D Bagong Block",
     "routesAria": "Walking routes",
     "viewportAria": "Hand-drawn map, drag to pan and pinch or scroll to zoom",
     "allRoute": "All",

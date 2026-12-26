@@ -38,8 +38,6 @@
     viewSwitchAria: '视图切换',
     navMap: '地图',
     navGallery: '图鉴',
-    link3d: '3D 巴公街区',
-    link3dTitle: '查看 3D 巴公街区',
     routesAria: '步行路线',
     viewportAria: '手绘地图，可拖动和缩放',
     allRoute: '全部',
@@ -416,6 +414,70 @@
       '<path d="M0 -380 L-64 0 L0 0 Z" fill="#E4A88F" stroke="#8C5A45" stroke-width="5"/>' +
       '<text y="-470" text-anchor="middle" font-size="170" font-weight="700" fill="#6B6254" font-family="Noto Serif CJK SC, serif">N</text>' +
       '</g>');
+    // v15: street-name labels near the buildings. Anchors sit on the real OSM street centre-lines,
+    // projected with the same proj+warp pipeline as the buildings. [zh, en, x, z, angle]
+    const STREET_LABELS = [
+    ['沿江大道', 'Yanjiang Ave', 722, 2310, -64],
+    ['沿江大道', 'Yanjiang Ave', 2154, -1098, -70],
+    ['沿江大道', 'Yanjiang Ave', 2938, -3145, -70],
+    ['中山大道', 'Zhongshan Ave', -2221, 2297, -61],
+    ['中山大道', 'Zhongshan Ave', -555, -775, -48],
+    ['中山大道', 'Zhongshan Ave', 2028, -4498, -62],
+    ['胜利街', 'Shengli St', -721, 864, -63],
+    ['胜利街', 'Shengli St', 1345, -2230, -54],
+    ['胜利街', 'Shengli St', 3657, -6613, -61],
+    ['洞庭街', 'Dongting St', 691, 696, -64],
+    ['洞庭街', 'Dongting St', 1572, -1320, -51],
+    ['鄱阳街', 'Poyang St', 153, 421, -65],
+    ['鄱阳街', 'Poyang St', 835, -669, -38],
+    ['黎黄陂路', 'Lihuangpi Rd', 1009, -1361, 38],
+    ['兰陵路', 'Lanling Rd', 710, -913, 37],
+    ['江汉路', 'Jianghan Rd', -709, 2210, 43],
+    ['天津路', 'Tianjin Rd', 661, 137, 41],
+    ['南京路', 'Nanjing Rd', 104, 1296, 42],
+    ['车站路', 'Chezhan Rd', 2379, -1799, 26],
+    ['一元路', 'Yiyuan Rd', 2452, -3153, 28],
+    ['芦沟桥路', 'Lugouqiao Rd', 4390, -6630, 29],
+    ['长春街', 'Changchun St', 3508, -6677, -61],
+    ['岳飞街', 'Yuefei St', 1072, -2520, -54],
+    ['吉庆街', 'Jiqing St', -1364, -925, -47],
+    ['青岛路', 'Qingdao Rd', 651, 1049, 44],
+    ['合作路', 'Hezuo Rd', 210, -711, 41],
+    ['上海路', 'Shanghai Rd', -361, 1639, 41],
+    ['珞珈山街', 'Luojiashan St', 930, -1082, -51],
+    ['江汉二路', 'Jianghan 2nd Rd', -2188, 526, -49],
+    ['友益街', 'Youyi St', -341, -2706, -7],
+    ['北京路', 'Beijing Rd', -245, -250, 47],
+    ['解放大道', 'Jiefang Ave', 4627, -9718, -54],
+    ['解放大道', 'Jiefang Ave', -3148, -1466, -55],
+    ['二七路', 'Erqi Rd', 3959, -9783, 20],
+    ['京汉大道', 'Jinghan Ave', -208, -3476, -45],
+    ['昙华林', 'Tanhualin', 3450, 8300, -3],
+    ['粮道街', 'Liangdao St', 3000, 8907, -3],
+    ['解放路', 'Jiefang Rd', 317, 10135, -71],
+    ['武珞路', 'Wuluo Rd', 2733, 9783, -8],
+    ['临江大道', 'Linjiang Ave', 2039, 7130, -37],
+    ['临江大道', 'Linjiang Ave', 8353, -4099, -73],
+    ['和平大道', 'Heping Ave', 9335, -3329, -66],
+    ['珞珈山路', 'Luojia Hill Rd', 10494, 8899, -82],
+    ['八一路', 'Bayi Rd', 10344, 9360, 10],
+    ['胭脂路', 'Yanzhi Rd', 2703, 8802, -64],
+    ['得胜桥', 'Deshengqiao St', 1885, 8485, -45],
+    ['首义路', 'Shouyi Rd', 2239, 10870, -63],
+    ['都府堤', 'Dufudi', 582, 8686, -52],
+    ['显正街', 'Xianzheng St', -4976, 8447, 10],
+    ['龟山北路', 'Guishan N Rd', -6111, 7004, 29],
+    ['琴台大道', 'Qintai Ave', -9632, 5029, 49],
+    ['晴川大道', 'Qingchuan Ave', -2870, 7325, -85]
+    ];
+    const stFont = lang === 'en' ? 'Georgia, Times New Roman, serif' : 'Noto Serif CJK SC, Songti SC, serif';
+    S.push('<g class="street-labels" aria-hidden="true">');
+    for (const [zh, en, x, z, a] of STREET_LABELS) {
+      const txt = lang === 'en' ? en : zh;
+      S.push('<text class="street-label" x="' + x + '" y="' + z + '" transform="rotate(' + a + ' ' + x + ' ' + z + ')" text-anchor="middle" dominant-baseline="middle" font-family="' + stFont + '" font-weight="600" font-size="120" letter-spacing="' + (lang === 'en' ? 2 : 10) + '" fill="#6B5B45" stroke="#F7F2E6" stroke-width="3.5" stroke-linejoin="round" paint-order="stroke"' + (lang === 'en' ? ' font-style="italic"' : '') + '>' + esc(txt) + '</text>');
+    }
+    S.push('</g>');
+
     baseSvg.innerHTML = S.join('');
   }
 
@@ -649,6 +711,19 @@
       }
     }
   }
+  // v15: street labels keep a small, constant screen size and appear only once the map is zoomed in
+  function updateStreetLabels() {
+    const k = U * view.s;
+    const desk = isDesktop();
+    const px = desk ? 12.5 : 11;
+    const size = px / k;
+    for (const t of baseSvg.querySelectorAll('.street-label')) {
+      t.setAttribute('font-size', size.toFixed(1));
+      t.setAttribute('stroke-width', (size * 0.30).toFixed(1));
+    }
+    const zoomed = !!homeView && (activeRoute !== 'all' || view.s >= homeView.s * 1.8);
+    document.body.classList.toggle('streets-on', zoomed);
+  }
   function applyTransform() {
     updateCTAByZoom();
     clampPan();
@@ -664,6 +739,7 @@
     }
     placeMarkers();
     updateGeoLabels();
+    updateStreetLabels();
     updateTruss();
     {
       // screen-space displacements (off) stay constant while zooming; only their world-unit CSS offsets change
@@ -2401,13 +2477,6 @@
     if (vsMap) vsMap.textContent = t('navMap');
     if (vsGal) vsGal.textContent = t('navGallery');
 
-    const l3d = document.getElementById('link-3d');
-    if (l3d) {
-      l3d.title = t('link3dTitle');
-      const sp = l3d.querySelector('span');
-      if (sp) sp.textContent = t('link3d');
-    }
-
     document.querySelectorAll('#lang-switch button[data-lang]').forEach(btn => {
       const on = btn.dataset.lang === lang;
       btn.classList.toggle('active', on);
@@ -2498,6 +2567,7 @@
     trussKey = 0;
     updateTruss();
     updateGeoLabels();
+    updateStreetLabels();
     refreshMarkerLabels();
     buildPills();
     if (activeRoute !== 'all') {

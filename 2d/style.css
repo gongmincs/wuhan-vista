@@ -35,13 +35,6 @@ button { font: inherit; color: inherit; }
 }
 .brand-text h1 i { font-style: normal; color: #9AA39C; font-weight: 400; margin: 0 1px; }
 .brand-text p { margin: 2px 0 0; font-size: 9px; letter-spacing: 0.18em; color: #8C968F; white-space: nowrap; }
-.link-3d {
-  flex: none; display: inline-flex; align-items: center; gap: 5px;
-  padding: 6px 10px; border-radius: 999px; text-decoration: none;
-  font-size: 12px; color: #4B5650; background: rgba(255,255,255,0.75);
-  border: 1px solid rgba(30,34,38,0.12);
-}
-.link-3d:active { background: #fff; }
 .routes {
   display: flex; gap: 8px; margin-top: 10px; overflow-x: auto; scrollbar-width: none;
   padding-bottom: 2px; -webkit-overflow-scrolling: touch;
@@ -260,6 +253,11 @@ button { font: inherit; color: inherit; }
     max-height: calc(100vh - 150px);
     transform: translateY(30px); opacity: 0; transition: transform .35s cubic-bezier(.2,.8,.2,1), opacity .3s;
   }
+  /* v15: desktop building detail card — spacious right-side reading card */
+  .sheet.card {
+    right: 24px; bottom: 24px; width: 560px;
+    max-height: calc(100vh - 96px);
+  }
   .sheet.show { transform: translateY(0); opacity: 1; }
   .sheet.dir { width: 400px; }
   .backdrop { background: rgba(30, 40, 36, 0.10); }
@@ -267,7 +265,6 @@ button { font: inherit; color: inherit; }
 }
 @media (max-width: 360px) {
   .brand-text h1 { font-size: 15.5px; }
-  .link-3d span { display: none; }
 }
 
 @media (max-width: 430px) {
@@ -275,7 +272,6 @@ button { font: inherit; color: inherit; }
   .brand { gap: 6px; }
   .brand-text h1 { font-size: 15.5px; letter-spacing: 0.01em; }
   .brand-text p { font-size: 8px; letter-spacing: 0.12em; }
-  .link-3d { padding: 6px 9px; font-size: 11.5px; }
   .pill { padding: 6px 10px; font-size: 12.5px; }
   .routes { gap: 6px; }
 }
@@ -830,8 +826,6 @@ body.overview .marker.as-art .label { font-size: 11.5px; }
   .bar-actions { gap: 6px; }
   .view-switch button { padding: 5px 8px; font-size: 12px; }
   .view-switch button svg { display: none; }
-  .link-3d span { display: none; }
-  .link-3d { padding: 6px 8px; }
   .brand-text h1 { font-size: 14.5px; }
   .gal-hero h2 { font-size: 21px; }
 }
@@ -947,8 +941,6 @@ body[data-lang="en"] .gc-sub {
   .bar-actions { gap: 4px; flex: none; }
   .view-switch button { padding: 4px 7px; font-size: 11.5px; }
   .lang-switch button { padding: 4px 6px; font-size: 11px; }
-  .link-3d { padding: 5px 6px; }
-  .link-3d span { display: none; }
 
   body[data-lang="en"] .brand-text h1 {
     font-size: 12.5px;
@@ -983,3 +975,25 @@ body[data-lang="en"] .card-nav .nav-pos { font-size: 11.5px; line-height: 1.25; 
   body[data-lang="en"] .cta-start .cta-main { font-size: 13.5px; }
   body[data-lang="en"] .cta-start .cta-sub { font-size: 10px; }
 }
+
+
+/* ================= v15: desktop detail card enlargement ================= */
+@media (min-width: 900px) {
+  .sheet.card .card-scroll { padding: 12px 26px 20px; }
+  .sheet.card h2 { font-size: 28px; }
+  .sheet.card .sec p { font-size: 15.5px; line-height: 1.9; }
+  .sheet.card .fun p { font-size: 15px; line-height: 1.85; }
+  .sheet.card .hero-photo img { height: 262px; }
+  .sheet.card .hero-stamp { width: 108px; height: 108px; right: 16px; bottom: -18px; }
+  .sheet.card .hero-media { margin-bottom: 26px; }
+}
+@media (min-width: 1360px) {
+  .sheet.card { width: 640px; }
+  .sheet.card .hero-photo img { height: 276px; }
+  .sheet.card .hero-stamp { width: 116px; height: 116px; right: 18px; bottom: -20px; }
+}
+
+/* ================= v15: zoom-revealed street name labels ================= */
+.street-labels { opacity: 0; pointer-events: none; transition: opacity .45s ease; }
+body.streets-on .street-labels { opacity: 1; }
+.street-label { pointer-events: none; }
